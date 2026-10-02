@@ -64,6 +64,7 @@ final class LayerDependenciesTest
                 $this->layer('Message'),
                 $this->layer('Metadata\AggregateRoot'),
                 $this->layer('Metadata\Event'),
+                $this->layer('Repository'),
                 $this->layer('Schema'),
                 $this->layer('Serializer'),
                 $this->layer('Store'),
@@ -141,7 +142,6 @@ final class LayerDependenciesTest
             [
                 $this->layer('Attribute'),
                 $this->metadataLayer(),
-                $this->layer('Store'),
             ],
         );
     }
@@ -173,11 +173,13 @@ final class LayerDependenciesTest
             $this->layer('Repository'),
             [
                 $this->layer('Aggregate'),
+                $this->layer('Attribute'),
                 $this->layer('Clock'),
                 $this->layer('Message'),
                 $this->layer('Metadata\AggregateRoot'),
                 $this->layer('Metadata\Event'),
                 $this->layer('EventBus'),
+                $this->metadataLayer(),
                 $this->layer('Snapshot'),
                 $this->layer('Store'),
             ],
