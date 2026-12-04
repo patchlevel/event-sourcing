@@ -47,6 +47,7 @@ use Patchlevel\EventSourcing\Tests\Unit\Subscription\DummySubscriptionStore;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
 
@@ -4566,6 +4567,85 @@ final class DefaultSubscriptionEngineTest extends TestCase
                 Status::Active,
                 1,
             ),
+        );
+    }
+
+    public function testRunningLogsEndOfStreamAsDebug(): void
+    {
+        $subscriber = new #[Subscriber('test', RunMode::FromBeginning)]
+        class {
+            #[Subscribe(ProfileVisited::class)]
+            public function handle(Message $message): void
+            {
+            }
+        };
+
+        $subscriptionStore = new DummySubscriptionStore([
+            new Subscription(
+                'test',
+                Subscription::DEFAULT_GROUP,
+                RunMode::FromBeginning,
+                Status::Active,
+            ),
+        ]);
+
+        $streamableStore = $this->createMock(Store::class);
+        $streamableStore->method('load')->willReturn(new ArrayStream([
+            new Message(new ProfileVisited(ProfileId::fromString('test'))),
+        ]));
+
+        $debugMessages = [];
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method('info');
+        $logger
+            ->method('debug')
+            ->willReturnCallback(static function (string $message) use (&$debugMessages): void {
+                $debugMessages[] = $message;
+            });
+
+        $engine = new DefaultSubscriptionEngine(
+            $streamableStore,
+            $subscriptionStore,
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            logger: $logger,
+        );
+
+        $engine->run();
+
+        self::assertContains(
+            'Subscription Engine: End of stream on position "1" has been reached, finish processing.',
+            $debugMessages,
+        );
+    }
+
+    public function testRunningWithoutSubscriptionsLogsOnlyDebug(): void
+    {
+        $debugMessages = [];
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->never())->method('info');
+        $logger
+            ->method('debug')
+            ->willReturnCallback(static function (string $message) use (&$debugMessages): void {
+                $debugMessages[] = $message;
+            });
+
+        $engine = new DefaultSubscriptionEngine(
+            $this->createMock(Store::class),
+            new DummySubscriptionStore(),
+            new MetadataSubscriberAccessorRepository([]),
+            logger: $logger,
+        );
+
+        $engine->run();
+
+        self::assertSame(
+            [
+                'Subscription Engine: Start processing.',
+                'Subscription Engine: No subscriptions to process, finish processing.',
+            ],
+            $debugMessages,
         );
     }
 
