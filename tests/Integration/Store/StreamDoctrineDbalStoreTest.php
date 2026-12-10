@@ -16,14 +16,15 @@ use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Message\Serializer\DefaultHeadersSerializer;
 use Patchlevel\EventSourcing\Schema\DoctrineSchemaDirector;
 use Patchlevel\EventSourcing\Serializer\DefaultEventSerializer;
-use Patchlevel\EventSourcing\Store\Criteria\AggregateIdCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\ArchivedCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\Criteria;
 use Patchlevel\EventSourcing\Store\Criteria\EventIdCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\EventsCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\FromIndexCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\FromPlayheadCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\IndexCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\StreamCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\TagCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\ToIndexCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\ToPlayheadCriterion;
 use Patchlevel\EventSourcing\Store\Header\EventIdHeader;
@@ -875,7 +876,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
 
         try {
             $stream = $this->store->load(new Criteria(new EventIdCriterion($eventId)));
-            $messages = iterator_to_array($stream);
+            $messages = iterator_to_array($stream, false);
 
             self::assertCount(1, $messages);
             self::assertSame($eventId, $messages[0]->header(EventIdHeader::class)->eventId);
@@ -931,7 +932,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
     {
         $this->expectException(UnsupportedCriterion::class);
 
-        $this->store->count(new Criteria(new AggregateIdCriterion('1')));
+        $this->store->count(new Criteria(new TagCriterion(['profile:1'])));
     }
 
     public function testLoadEmptyStore(): void
@@ -1190,34 +1191,13 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         }
     }
 
-    public function testSubscriptionSupport(): void
+    public function testWaitWithoutNotification(): void
     {
-        self::assertSame(
-            $this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform,
-            $this->store->supportSubscription(),
-        );
-
-        // without support both are a no-op, with support no notification arrives within the timeout
-        $this->store->setupSubscription();
+        // without postgres it just sleeps, with postgres no notification arrives within the timeout
+        $this->store->wait(10);
         $this->store->wait(10);
 
         self::assertSame(0, $this->store->count());
-    }
-
-    public function testSetupSubscriptionCreatesTheNotifyTrigger(): void
-    {
-        if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
-            $this->markTestSkipped('only postgres supports the subscription notifications');
-        }
-
-        $this->store->setupSubscription();
-        $this->store->setupSubscription();
-
-        $trigger = $this->connection->fetchOne(
-            "SELECT tgname FROM pg_trigger WHERE tgname = 'notify_trigger' AND tgrelid = 'event_store'::regclass",
-        );
-
-        self::assertSame('notify_trigger', $trigger);
     }
 
     public function testConfigureSchemaSameDatabase(): void
@@ -1267,5 +1247,34 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         }
 
         $this->markTestSkipped('PostgreSQL does lock indefinitely');
+    }
+
+    public function testLoadWithIndexCriterion(): void
+    {
+        $profileId = ProfileId::generate();
+        $streamName = sprintf('profile-%s', $profileId->toString());
+
+        $messages = [];
+
+        for ($playhead = 1; $playhead <= 5; $playhead++) {
+            $messages[] = Message::create(new ProfileCreated($profileId, 'name-' . $playhead))
+                ->withHeader(new StreamNameHeader($streamName))
+                ->withHeader(new PlayheadHeader($playhead));
+        }
+
+        $this->store->save(...$messages);
+
+        $stream = null;
+
+        try {
+            $stream = $this->store->load(criteria: new Criteria(new IndexCriterion(4, 2)));
+
+            self::assertSame([2, 4], array_map(
+                static fn (Message $message) => $message->header(PlayheadHeader::class)->playhead,
+                iterator_to_array($stream, false),
+            ));
+        } finally {
+            $stream?->close();
+        }
     }
 }
