@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d6be649e1b37cd5e48593ac3929ccf1c",
+    "content-hash": "738c6922343f114b463041b726c03ab9",
     "packages": [
         {
             "name": "brick/math",
@@ -416,35 +416,36 @@
         },
         {
             "name": "patchlevel/hydrator",
-            "version": "2.0.2",
+            "version": "2.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/patchlevel/hydrator.git",
-                "reference": "73aee5f6d9e35ba074ff2d4ade17cb1429475af7"
+                "reference": "9ff1a99cf207a8ad22eb5a16435aadb8f6d38656"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/patchlevel/hydrator/zipball/73aee5f6d9e35ba074ff2d4ade17cb1429475af7",
-                "reference": "73aee5f6d9e35ba074ff2d4ade17cb1429475af7",
+                "url": "https://api.github.com/repos/patchlevel/hydrator/zipball/9ff1a99cf207a8ad22eb5a16435aadb8f6d38656",
+                "reference": "9ff1a99cf207a8ad22eb5a16435aadb8f6d38656",
                 "shasum": ""
             },
             "require": {
                 "ext-openssl": "*",
-                "php": "~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0",
+                "php": "~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0",
                 "psr/cache": "^2.0.0 || ^3.0.0",
                 "psr/simple-cache": "^2.0.0 || ^3.0.0",
                 "symfony/type-info": "^7.3.0 || ^8.0.0"
             },
             "require-dev": {
-                "infection/infection": "^0.32.4",
+                "infection/infection": "^0.35.15",
                 "patchlevel/coding-standard": "^1.3.0",
                 "phpat/phpat": "^0.12.2",
                 "phpbench/phpbench": "^1.4.3",
                 "phpstan/phpstan": "^2.1.39",
                 "phpstan/phpstan-phpunit": "^2.0.15",
-                "phpunit/phpunit": "^11.5.53",
+                "phpunit/phpunit": "^12.5.48",
                 "symfony/cache": "^6.4.0 || ^7.0.0 || ^8.0.0",
-                "symfony/var-dumper": "^5.4.29 || ^6.4.0 || ^7.0.0 || ^8.0.0"
+                "symfony/var-dumper": "^5.4.29 || ^6.4.0 || ^7.0.0 || ^8.0.0",
+                "wnx/commonmark-markdown-renderer": "^1.6"
             },
             "type": "library",
             "autoload": {
@@ -478,26 +479,27 @@
             ],
             "support": {
                 "issues": "https://github.com/patchlevel/hydrator/issues",
-                "source": "https://github.com/patchlevel/hydrator/tree/2.0.2"
+                "source": "https://github.com/patchlevel/hydrator/tree/2.2.0"
             },
-            "time": "2026-09-23T17:48:35+00:00"
+            "time": "2026-12-10T12:31:17+00:00",
+            "published-time": "2026-12-10T12:32:57+00:00"
         },
         {
             "name": "patchlevel/worker",
-            "version": "1.7.0",
+            "version": "1.8.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/patchlevel/worker.git",
-                "reference": "100b0b2b960c8cd32a6e5a717777d56d81791425"
+                "reference": "aa35e683578a91700025077a6126a068a43b5b77"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/patchlevel/worker/zipball/100b0b2b960c8cd32a6e5a717777d56d81791425",
-                "reference": "100b0b2b960c8cd32a6e5a717777d56d81791425",
+                "url": "https://api.github.com/repos/patchlevel/worker/zipball/aa35e683578a91700025077a6126a068a43b5b77",
+                "reference": "aa35e683578a91700025077a6126a068a43b5b77",
                 "shasum": ""
             },
             "require": {
-                "php": "~8.2.0 || ~8.3.0 || ~8.4.0  || ~8.5.0",
+                "php": "~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0",
                 "psr/clock": "^1.0",
                 "psr/log": "^1.1 || ^2.0 || ^3.0",
                 "symfony/event-dispatcher": "^5.4.26 || ^6.4.0 || ^7.0.0 || ^8.0.0"
@@ -544,9 +546,10 @@
             ],
             "support": {
                 "issues": "https://github.com/patchlevel/worker/issues",
-                "source": "https://github.com/patchlevel/worker/tree/1.7.0"
+                "source": "https://github.com/patchlevel/worker/tree/1.8.0"
             },
-            "time": "2026-10-05T07:23:26+00:00"
+            "time": "2026-12-10T12:06:58+00:00",
+            "published-time": "2026-12-10T12:07:32+00:00"
         },
         {
             "name": "psr/cache",
@@ -4132,33 +4135,33 @@
         },
         {
             "name": "nette/schema",
-            "version": "v1.3.5",
+            "version": "v1.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/schema.git",
-                "reference": "f0ab1a3cda782dbc5da270d28545236aa80c4002"
+                "reference": "af9fa8a86bfca9b02b10346220db26e62ef942ec"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/schema/zipball/f0ab1a3cda782dbc5da270d28545236aa80c4002",
-                "reference": "f0ab1a3cda782dbc5da270d28545236aa80c4002",
+                "url": "https://api.github.com/repos/nette/schema/zipball/af9fa8a86bfca9b02b10346220db26e62ef942ec",
+                "reference": "af9fa8a86bfca9b02b10346220db26e62ef942ec",
                 "shasum": ""
             },
             "require": {
                 "nette/utils": "^4.0",
-                "php": "8.1 - 8.5"
+                "php": "8.1 - 8.6"
             },
             "require-dev": {
-                "nette/phpstan-rules": "^1.0",
+                "nette/phpstan-rules": "^1.0.7",
                 "nette/tester": "^2.6",
                 "phpstan/extension-installer": "^1.4@stable",
-                "phpstan/phpstan": "^2.1.39@stable",
+                "phpstan/phpstan": "^2.3@stable",
                 "tracy/tracy": "^2.8"
             },
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-master": "1.3-dev"
+                    "dev-master": "1.4-dev"
                 }
             },
             "autoload": {
@@ -4179,40 +4182,41 @@
                 {
                     "name": "David Grudl",
                     "homepage": "https://davidgrudl.com"
-                },
-                {
-                    "name": "Nette Community",
-                    "homepage": "https://nette.org/contributors"
                 }
             ],
-            "description": "📐 Nette Schema: validating data structures against a given Schema.",
-            "homepage": "https://nette.org",
+            "description": "📐 Nette Schema: validates and normalizes data such as configuration or API input against a schema described in a few readable lines of PHP, with precise error messages.",
+            "homepage": "https://doc.nette.org/schema",
             "keywords": [
-                "config",
-                "nette"
+                "configuration",
+                "data validation",
+                "nette",
+                "normalization",
+                "schema",
+                "validation"
             ],
             "support": {
                 "issues": "https://github.com/nette/schema/issues",
-                "source": "https://github.com/nette/schema/tree/v1.3.5"
+                "source": "https://github.com/nette/schema/tree/v1.4.0"
             },
-            "time": "2026-02-23T03:47:12+00:00"
+            "time": "2026-10-22T02:12:50+00:00",
+            "published-time": "2026-10-22T02:14:45+00:00"
         },
         {
             "name": "nette/utils",
-            "version": "v4.1.4",
+            "version": "v4.1.6",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/utils.git",
-                "reference": "7da6c396d7ebe142bc857c20479d5e70a5e1aac7"
+                "reference": "6bf24518accf32cf845bca305e0b92078700fd01"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/utils/zipball/7da6c396d7ebe142bc857c20479d5e70a5e1aac7",
-                "reference": "7da6c396d7ebe142bc857c20479d5e70a5e1aac7",
+                "url": "https://api.github.com/repos/nette/utils/zipball/6bf24518accf32cf845bca305e0b92078700fd01",
+                "reference": "6bf24518accf32cf845bca305e0b92078700fd01",
                 "shasum": ""
             },
             "require": {
-                "php": "8.2 - 8.5"
+                "php": "8.2 - 8.6"
             },
             "conflict": {
                 "nette/finder": "<3",
@@ -4228,7 +4232,7 @@
             },
             "suggest": {
                 "ext-gd": "to use Image",
-                "ext-iconv": "to use Strings::webalize(), toAscii(), chr() and reverse()",
+                "ext-iconv": "to use Strings::chr(), ord() and reverse()",
                 "ext-intl": "to use Strings::webalize(), toAscii(), normalize() and compare()",
                 "ext-json": "to use Nette\\Utils\\Json",
                 "ext-mbstring": "to use Strings::lower() etc...",
@@ -4284,9 +4288,10 @@
             ],
             "support": {
                 "issues": "https://github.com/nette/utils/issues",
-                "source": "https://github.com/nette/utils/tree/v4.1.4"
+                "source": "https://github.com/nette/utils/tree/v4.1.6"
             },
-            "time": "2026-05-11T20:49:54+00:00"
+            "time": "2026-10-20T17:07:56+00:00",
+            "published-time": "2026-10-20T17:48:30+00:00"
         },
         {
             "name": "nikic/php-parser",
@@ -4481,29 +4486,37 @@
         },
         {
             "name": "patchlevel/event-sourcing-phpstan-extension",
-            "version": "1.2.0",
+            "version": "1.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/patchlevel/event-sourcing-phpstan-extension.git",
-                "reference": "2c8690ab2d75a811e93c0f6e6ae2332fdd51a67c"
+                "reference": "36dc7763be0c99d742940422c5fd1a3623e98adc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/patchlevel/event-sourcing-phpstan-extension/zipball/2c8690ab2d75a811e93c0f6e6ae2332fdd51a67c",
-                "reference": "2c8690ab2d75a811e93c0f6e6ae2332fdd51a67c",
+                "url": "https://api.github.com/repos/patchlevel/event-sourcing-phpstan-extension/zipball/36dc7763be0c99d742940422c5fd1a3623e98adc",
+                "reference": "36dc7763be0c99d742940422c5fd1a3623e98adc",
                 "shasum": ""
             },
             "require": {
-                "php": "~8.1.0 || ~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0",
+                "php": "~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0",
                 "phpstan/phpstan": "^2.1.20"
             },
             "require-dev": {
                 "patchlevel/coding-standard": "^1.3.0",
                 "patchlevel/event-sourcing": "^3.4.0",
                 "phpstan/phpstan-strict-rules": "^2.0.4",
-                "roave/security-advisories": "dev-master"
+                "roave/security-advisories": "dev-master",
+                "wnx/commonmark-markdown-renderer": "^1.6"
             },
             "type": "phpstan-extension",
+            "extra": {
+                "phpstan": {
+                    "includes": [
+                        "extension.neon"
+                    ]
+                }
+            },
             "autoload": {
                 "psr-4": {
                     "Patchlevel\\EventSourcingPHPStanExtension\\": "src/"
@@ -4523,17 +4536,21 @@
                     "email": "david.badura@patchlevel.de"
                 }
             ],
-            "description": "phpstan extension for patchlevel/event-sourcing",
-            "homepage": "https://github.com/patchlevel/event-sourcing-phpstan-extension",
+            "description": "PHPStan that understands your aggregates and catches event sourcing mistakes before runtime",
+            "homepage": "https://patchlevel.dev/docs/event-sourcing-phpstan-extension/latest",
             "keywords": [
                 "PHPStan",
-                "event-sourcing"
+                "aggregate",
+                "event-sourcing",
+                "patchlevel",
+                "static-analysis"
             ],
             "support": {
                 "issues": "https://github.com/patchlevel/event-sourcing-phpstan-extension/issues",
-                "source": "https://github.com/patchlevel/event-sourcing-phpstan-extension/tree/1.2.0"
+                "source": "https://github.com/patchlevel/event-sourcing-phpstan-extension/tree/1.4.0"
             },
-            "time": "2026-04-19T18:59:13+00:00"
+            "time": "2026-12-10T16:05:58+00:00",
+            "published-time": "2026-12-10T16:21:25+00:00"
         },
         {
             "name": "phar-io/manifest",
@@ -4969,7 +4986,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-06-05T09:00:01+00:00"
+            "time": "2026-06-05T09:00:01+00:00",
+            "published-time": "2026-06-05T09:00:18+00:00"
         },
         {
             "name": "phpstan/phpstan-phpunit",
@@ -8186,10 +8204,10 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": "~8.4.0 || ~8.5.0"
+        "php": "~8.4.0 || ~8.5.0 || ~8.6.0"
     },
     "platform-dev": {
-        "ext-pdo_sqlite": "~8.4.0 || ~8.5.0"
+        "ext-pdo_sqlite": "~8.4.0 || ~8.5.0 || ~8.6.0"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
