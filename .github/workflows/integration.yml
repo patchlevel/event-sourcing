@@ -37,7 +37,7 @@ jobs:
                 dependencies:
                   - "locked"
                 php-version:
-                  - "8.5"
+                  - "8.6"
                 operating-system:
                   - "ubuntu-latest"
                 postgres-version:
@@ -91,7 +91,7 @@ jobs:
           dependencies:
             - "locked"
           php-version:
-            - "8.5"
+            - "8.6"
           operating-system:
             - "ubuntu-latest"
           mariadb-version:
@@ -146,7 +146,7 @@ jobs:
           dependencies:
             - "locked"
           php-version:
-            - "8.5"
+            - "8.6"
           operating-system:
             - "ubuntu-latest"
           mysql-version:
@@ -186,7 +186,7 @@ jobs:
           dependencies:
             - "locked"
           php-version:
-            - "8.5"
+            - "8.6"
           operating-system:
             - "ubuntu-latest"
 
