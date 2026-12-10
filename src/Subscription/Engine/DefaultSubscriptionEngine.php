@@ -370,7 +370,7 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine, CanRefreshS
         try {
             $criteria ??= new SubscriptionEngineCriteria();
 
-            $this->logger?->info('Subscription Engine: Start processing.');
+            $this->logger?->debug('Subscription Engine: Start processing.');
 
             $this->discoverNewSubscriptions();
             $this->markDetachedSubscriptions($criteria);
@@ -384,7 +384,7 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine, CanRefreshS
                 ),
                 function (SubscriptionCollection $subscriptions) use ($limit): ProcessedResult {
                     if (count($subscriptions) === 0) {
-                        $this->logger?->info('Subscription Engine: No subscriptions to process, finish processing.');
+                        $this->logger?->debug('Subscription Engine: No subscriptions to process, finish processing.');
 
                         return new ProcessedResult(0, true);
                     }
@@ -497,7 +497,7 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine, CanRefreshS
                         ));
                     }
 
-                    $this->logger?->info(
+                    $this->logger?->debug(
                         sprintf(
                             'Subscription Engine: End of stream on position "%d" has been reached, finish processing.',
                             $endIndex,
