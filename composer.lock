@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4c30af6be9ebb2afd2a721ec6630a34e",
+    "content-hash": "629b87ff3377cf09e1448f33f20d0a73",
     "packages": [
         {
             "name": "brick/math",
@@ -4736,7 +4736,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-05-28T14:44:12+00:00"
+            "time": "2026-05-28T14:44:12+00:00",
+            "published-time": "2026-05-28T14:44:28+00:00"
         },
         {
             "name": "phpstan/phpstan-phpunit",
@@ -8030,10 +8031,10 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": "~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0"
+        "php": "~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0"
     },
     "platform-dev": {
-        "ext-pdo_sqlite": "~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0"
+        "ext-pdo_sqlite": "~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0"
     },
     "plugin-api-version": "2.11.0"
 }
