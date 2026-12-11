@@ -89,6 +89,48 @@ final class GapResolverStoreMessageLoaderTest extends TestCase
         $storeStream->index();
     }
 
+    public function testClosesRetryStoreStreamWhenClosedDuringGapRetry(): void
+    {
+        $retryStoreStream = new ArrayStream([
+            8 => new Message(new stdClass()),
+            9 => new Message(new stdClass()),
+        ]);
+
+        $store = $this->createMock(Store::class);
+
+        $store
+            ->expects($this->exactly(2))
+            ->method('load')
+            ->willReturnCallback(
+                static fn (Criteria $criteria) => match ($criteria->get(FromIndexCriterion::class)->fromIndex) {
+                    5 => new ArrayStream([
+                        6 => new Message(new stdClass()),
+                        7 => new Message(new stdClass()),
+                        9 => new Message(new stdClass()),
+                    ]),
+                    7 => $retryStoreStream,
+                    default => new RuntimeException('Unmatched case!')
+                },
+            );
+
+        $loader = new GapResolverStoreMessageLoader($store);
+
+        $stream = $loader->load(5, []);
+
+        self::assertFalse($stream->end());
+
+        $stream->next();
+        $stream->next();
+
+        self::assertSame(8, $stream->index());
+
+        $stream->close();
+
+        $this->expectException(StreamClosed::class);
+
+        $retryStoreStream->index();
+    }
+
     public function testNoGapFromHigherIndex(): void
     {
         $store = $this->createMock(Store::class);
