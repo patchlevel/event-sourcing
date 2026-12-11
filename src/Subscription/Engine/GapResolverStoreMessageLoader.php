@@ -48,8 +48,19 @@ final class GapResolverStoreMessageLoader implements MessageLoader
     /** @return Generator<int, Message> */
     private function generator(int $startIndex, int $retry = 0): Generator
     {
-        $currentIndex = $startIndex + 1;
         $stream = $this->store->load(new Criteria(new FromIndexCriterion($startIndex)));
+
+        try {
+            yield from $this->resolveGaps($stream, $startIndex, $retry);
+        } finally {
+            $stream->close();
+        }
+    }
+
+    /** @return Generator<int, Message> */
+    private function resolveGaps(Stream $stream, int $startIndex, int $retry): Generator
+    {
+        $currentIndex = $startIndex + 1;
 
         foreach ($stream as $message) {
             if ($currentIndex !== $stream->index() && $this->inDetectionWindow($message)) {
@@ -70,8 +81,6 @@ final class GapResolverStoreMessageLoader implements MessageLoader
 
             yield $stream->index() => $message;
         }
-
-        $stream->close();
     }
 
     private function inDetectionWindow(Message $message): bool
