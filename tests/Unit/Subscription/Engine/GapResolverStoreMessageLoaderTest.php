@@ -13,6 +13,7 @@ use Patchlevel\EventSourcing\Store\Criteria\FromIndexCriterion;
 use Patchlevel\EventSourcing\Store\Header\RecordedOnHeader;
 use Patchlevel\EventSourcing\Store\Store;
 use Patchlevel\EventSourcing\Store\Stream;
+use Patchlevel\EventSourcing\Store\StreamClosed;
 use Patchlevel\EventSourcing\Subscription\Engine\GapResolverStoreMessageLoader;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
@@ -58,6 +59,34 @@ final class GapResolverStoreMessageLoaderTest extends TestCase
             3 => new Message(new stdClass()),
             4 => new Message(new stdClass()),
         ], $stream);
+    }
+
+    public function testClosesStoreStreamWhenClosedBeforeTheEnd(): void
+    {
+        $storeStream = new ArrayStream([
+            1 => new Message(new stdClass()),
+            2 => new Message(new stdClass()),
+        ]);
+
+        $store = $this->createMock(Store::class);
+
+        $store
+            ->expects($this->once())
+            ->method('load')
+            ->with(new Criteria(new FromIndexCriterion(0)))
+            ->willReturn($storeStream);
+
+        $loader = new GapResolverStoreMessageLoader($store);
+
+        $stream = $loader->load(0, []);
+
+        self::assertFalse($stream->end());
+
+        $stream->close();
+
+        $this->expectException(StreamClosed::class);
+
+        $storeStream->index();
     }
 
     public function testNoGapFromHigherIndex(): void
