@@ -53,6 +53,8 @@ Some rules apply to all options:
   Service ids are resolved from the container or from an [external container](#framework-integration).
 * The `message_decorators` decorate every event the library records: the events of aggregates,
   the events of a [decision](dynamic-consistency-boundary.md) and the events emitted by subscribers.
+* The [causation](causation.md) is enabled by default: every recorded event gets an event id, a correlation
+  and its cause as headers. Your own `context_propagators` add more context to the events.
 * An invalid configuration, like an unknown option or a wrong type, throws an `InvalidConfiguration` exception
   that names the exact path, for example `Unrecognized option "typ" under "event_sourcing.store"`.
 
@@ -332,6 +334,8 @@ $container = Factory::create([
         ],
     ],
     'message_decorators' => [],
+    'causation' => ['enabled' => true],
+    'context_propagators' => [],
     'services' => [],
     'parameters' => [],
 ]);

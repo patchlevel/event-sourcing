@@ -94,6 +94,8 @@ final class ConfigurationTest extends TestCase
                     'upcasters' => ['before_encoding' => [], 'before_transform' => []],
                 ],
                 'message_decorators' => [],
+                'causation' => ['enabled' => true],
+                'context_propagators' => [],
                 'services' => [],
                 'parameters' => [],
             ],
