@@ -7,6 +7,7 @@ namespace Patchlevel\EventSourcing\Container;
 use Closure;
 use Patchlevel\EventSourcing\CommandBus\HandlerProvider as CommandBusHandlerProvider;
 use Patchlevel\EventSourcing\Message\Translator\Translator;
+use Patchlevel\EventSourcing\Metadata\ClassLocator;
 use Patchlevel\EventSourcing\QueryBus\HandlerProvider as QueryBusHandlerProvider;
 use Patchlevel\EventSourcing\Repository\AggregateOutdated;
 use Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator;
@@ -57,6 +58,7 @@ use function sprintf;
  *     aggregates?: list<string>,
  *     events?: list<string>,
  *     headers?: list<string>,
+ *     header_locators?: list<ClassLocator|string>,
  *     event_bus?: bool|array{
  *         enabled?: bool,
  *         type?: 'default'|'psr14'|'custom',
@@ -151,6 +153,7 @@ use function sprintf;
  *     aggregates: list<string>,
  *     events: list<string>,
  *     headers: list<string>,
+ *     header_locators: list<ClassLocator|string>,
  *     event_bus: array{
  *         enabled: bool,
  *         type: 'default'|'psr14'|'custom',
@@ -298,6 +301,7 @@ final class Configuration
             'aggregates' => ConfigurationNormalizer::stringList(),
             'events' => ConfigurationNormalizer::stringList(),
             'headers' => ConfigurationNormalizer::stringList(),
+            'header_locators' => ConfigurationNormalizer::services(ClassLocator::class),
             'event_bus' => ConfigurationNormalizer::toggle(false, [
                 'type' => ConfigurationNormalizer::enum(
                     [self::EVENT_BUS_DEFAULT, self::EVENT_BUS_PSR14, self::EVENT_BUS_CUSTOM],

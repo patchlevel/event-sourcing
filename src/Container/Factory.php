@@ -69,6 +69,8 @@ use Patchlevel\EventSourcing\Metadata\AggregateRoot\AggregateRootMetadataAwareMe
 use Patchlevel\EventSourcing\Metadata\AggregateRoot\AggregateRootMetadataFactory;
 use Patchlevel\EventSourcing\Metadata\AggregateRoot\AggregateRootRegistry;
 use Patchlevel\EventSourcing\Metadata\AggregateRoot\AttributeAggregateRootRegistryFactory;
+use Patchlevel\EventSourcing\Metadata\ChainClassLocator;
+use Patchlevel\EventSourcing\Metadata\ClassLocator;
 use Patchlevel\EventSourcing\Metadata\Event\AttributeEventMetadataFactory;
 use Patchlevel\EventSourcing\Metadata\Event\AttributeEventRegistryFactory;
 use Patchlevel\EventSourcing\Metadata\Event\EventMetadataFactory;
@@ -91,6 +93,7 @@ use Patchlevel\EventSourcing\Repository\MessageDecorator\ChainMessageDecorator;
 use Patchlevel\EventSourcing\Repository\MessageDecorator\EventTagDecorator;
 use Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator;
 use Patchlevel\EventSourcing\Repository\MessageDecorator\SplitStreamDecorator;
+use Patchlevel\EventSourcing\Repository\MessageDecorator\SplitStreamHeaderLocator;
 use Patchlevel\EventSourcing\Repository\RepositoryManager;
 use Patchlevel\EventSourcing\Schema\ChainDoctrineSchemaConfigurator;
 use Patchlevel\EventSourcing\Schema\DoctrineMigrationSchemaProvider;
@@ -114,6 +117,8 @@ use Patchlevel\EventSourcing\Snapshot\DefaultSnapshotStore;
 use Patchlevel\EventSourcing\Snapshot\SnapshotStore;
 use Patchlevel\EventSourcing\Store\AppendStore;
 use Patchlevel\EventSourcing\Store\Dbal\PostgreSQLPlatformMiddleware;
+use Patchlevel\EventSourcing\Store\Header\StreamStoreHeaderLocator;
+use Patchlevel\EventSourcing\Store\Header\TaggableStoreHeaderLocator;
 use Patchlevel\EventSourcing\Store\InMemoryStore;
 use Patchlevel\EventSourcing\Store\ReadOnlyStore;
 use Patchlevel\EventSourcing\Store\Store;
@@ -187,6 +192,7 @@ final class Factory
     public const PUBLIC_CONNECTION_ID = 'event_sourcing.dbal_public_connection';
 
     public const NEW_STORE_ID = 'event_sourcing.store.new_store';
+    public const HEADER_LOCATOR_ID = 'event_sourcing.header_locator';
 
     public const SUBSCRIPTION_EVENT_DISPATCHER_ID = 'event_sourcing.subscription.event_dispatcher';
     public const SUBSCRIPTION_SYNC_ENGINE_ID = 'event_sourcing.subscription.sync_engine';
@@ -529,11 +535,30 @@ final class Factory
         $container->bind(AttributeMessageHeaderRegistryFactory::class, new AttributeMessageHeaderRegistryFactory());
         $container->alias(MessageHeaderRegistryFactory::class, AttributeMessageHeaderRegistryFactory::class);
 
+        // the tags header is also used without the taggable store if the dynamic consistency boundary is enabled
+        $usesTags = $config['dcb']['enabled']
+            || $config['store']['type'] === Configuration::STORE_DBAL_TAGGABLE
+            || (
+                $config['store']['migrate_to_new_store']['enabled']
+                && $config['store']['migrate_to_new_store']['type'] === Configuration::STORE_DBAL_TAGGABLE
+            );
+
+        $container->bind(
+            self::HEADER_LOCATOR_ID,
+            static fn (Container $container): ChainClassLocator => new ChainClassLocator([
+                $usesTags ? new TaggableStoreHeaderLocator() : new StreamStoreHeaderLocator(),
+                // the split stream decorator is always part of the message decorator chain
+                new SplitStreamHeaderLocator(),
+                new FilesystemClassLocator($config['headers'], Header::class),
+                ...self::resolveServices($container, $config['header_locators'], ClassLocator::class),
+            ]),
+        );
+
         $container->bind(
             MessageHeaderRegistry::class,
             static fn (Container $container): MessageHeaderRegistry => $container
                 ->get(MessageHeaderRegistryFactory::class)
-                ->create(new FilesystemClassLocator($config['headers'], Header::class)),
+                ->create(self::resolveService($container, self::HEADER_LOCATOR_ID, ClassLocator::class)),
         );
 
         $container->bind(

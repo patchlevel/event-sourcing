@@ -12,6 +12,7 @@ use Patchlevel\EventSourcing\Attribute\Answer;
 use Patchlevel\EventSourcing\Attribute\Event;
 use Patchlevel\EventSourcing\Attribute\EventTag;
 use Patchlevel\EventSourcing\Attribute\Handle;
+use Patchlevel\EventSourcing\Attribute\Header;
 use Patchlevel\EventSourcing\Clock\FrozenClock;
 use Patchlevel\EventSourcing\Clock\SystemClock;
 use Patchlevel\EventSourcing\CommandBus\CommandBus;
@@ -54,6 +55,7 @@ use Patchlevel\EventSourcing\Metadata\AggregateRoot\AggregateRootRegistry;
 use Patchlevel\EventSourcing\Metadata\Event\AttributeEventMetadataFactory;
 use Patchlevel\EventSourcing\Metadata\Event\EventMetadataFactory;
 use Patchlevel\EventSourcing\Metadata\Event\EventRegistry;
+use Patchlevel\EventSourcing\Metadata\InMemoryClassLocator;
 use Patchlevel\EventSourcing\Metadata\Message\AttributeMessageHeaderRegistryFactory;
 use Patchlevel\EventSourcing\Metadata\Message\MessageHeaderRegistry;
 use Patchlevel\EventSourcing\Metadata\Message\MessageHeaderRegistryFactory;
@@ -67,6 +69,7 @@ use Patchlevel\EventSourcing\Repository\DefaultRepositoryManager;
 use Patchlevel\EventSourcing\Repository\MessageDecorator\ChainMessageDecorator;
 use Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator;
 use Patchlevel\EventSourcing\Repository\MessageDecorator\SplitStreamDecorator;
+use Patchlevel\EventSourcing\Repository\MessageDecorator\StreamStartHeader;
 use Patchlevel\EventSourcing\Repository\RepositoryManager;
 use Patchlevel\EventSourcing\Schema\DoctrineSchemaListener;
 use Patchlevel\EventSourcing\Schema\SchemaDirector;
@@ -82,7 +85,12 @@ use Patchlevel\EventSourcing\Snapshot\Adapter\Psr6SnapshotAdapter;
 use Patchlevel\EventSourcing\Snapshot\AdapterRepository;
 use Patchlevel\EventSourcing\Snapshot\DefaultSnapshotStore;
 use Patchlevel\EventSourcing\Snapshot\SnapshotStore;
+use Patchlevel\EventSourcing\Store\ArchivedHeader;
 use Patchlevel\EventSourcing\Store\Dbal\PostgreSQLPlatform;
+use Patchlevel\EventSourcing\Store\Header\EventIdHeader;
+use Patchlevel\EventSourcing\Store\Header\IndexHeader;
+use Patchlevel\EventSourcing\Store\Header\PlayheadHeader;
+use Patchlevel\EventSourcing\Store\Header\RecordedOnHeader;
 use Patchlevel\EventSourcing\Store\Header\StreamNameHeader;
 use Patchlevel\EventSourcing\Store\Header\TagsHeader;
 use Patchlevel\EventSourcing\Store\ReadOnlyStore;
@@ -110,6 +118,8 @@ use Patchlevel\EventSourcing\Subscription\Subscriber\SubscriberAccessorRepositor
 use Patchlevel\EventSourcing\Subscription\Subscription;
 use Patchlevel\EventSourcing\Tests\Unit\Container\Fixture\ArrayContainer;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\CreateProfile;
+use Patchlevel\EventSourcing\Tests\Unit\Fixture\Header\BazHeader;
+use Patchlevel\EventSourcing\Tests\Unit\Fixture\Header\FooHeader;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\OtherQueryProfile;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileCreated;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileId;
@@ -1014,6 +1024,112 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(TaggableDoctrineDbalStore::class, $container->get(Factory::NEW_STORE_ID));
         self::assertTrue(
             $container->get(Connection::class)->createSchemaManager()->tablesExist(['event_store', 'new_event_store']),
+        );
+    }
+
+    public function testStreamStoreHeadersAreRegistered(): void
+    {
+        $container = Factory::create(['connection' => ['url' => 'sqlite3:///:memory:']]);
+
+        self::assertSame(
+            [
+                'streamName' => StreamNameHeader::class,
+                'playhead' => PlayheadHeader::class,
+                'recordedOn' => RecordedOnHeader::class,
+                'archived' => ArchivedHeader::class,
+                'eventId' => EventIdHeader::class,
+                'index' => IndexHeader::class,
+                'newStreamStart' => StreamStartHeader::class,
+            ],
+            $container->get(MessageHeaderRegistry::class)->headerClasses(),
+        );
+    }
+
+    public function testTaggableStoreHeadersAreRegistered(): void
+    {
+        $container = Factory::create([
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'dbal_taggable'],
+        ]);
+
+        self::assertSame(
+            [
+                'streamName' => StreamNameHeader::class,
+                'playhead' => PlayheadHeader::class,
+                'recordedOn' => RecordedOnHeader::class,
+                'archived' => ArchivedHeader::class,
+                'eventId' => EventIdHeader::class,
+                'index' => IndexHeader::class,
+                'tags' => TagsHeader::class,
+                'newStreamStart' => StreamStartHeader::class,
+            ],
+            $container->get(MessageHeaderRegistry::class)->headerClasses(),
+        );
+    }
+
+    public function testTaggableStoreHeadersAreRegisteredForStoreMigration(): void
+    {
+        $container = Factory::create([
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['migrate_to_new_store' => ['type' => 'dbal_taggable']],
+        ]);
+
+        self::assertSame(TagsHeader::class, $container->get(MessageHeaderRegistry::class)->headerClass('tags'));
+    }
+
+    public function testTagsHeaderIsRegisteredForDynamicConsistencyBoundary(): void
+    {
+        $container = Factory::create([
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'dcb' => true,
+        ]);
+
+        self::assertSame(TagsHeader::class, $container->get(MessageHeaderRegistry::class)->headerClass('tags'));
+    }
+
+    public function testHeadersFromPathsAndLocators(): void
+    {
+        $applicationHeader = new #[Header('application')]
+        class {
+        };
+
+        $tenantHeader = new #[Header('tenant')]
+        class {
+        };
+
+        $container = Factory::create([
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'headers' => [__DIR__ . '/../Fixture/Header'],
+            'header_locators' => [
+                new InMemoryClassLocator([$applicationHeader::class]),
+                'app.header_locator',
+            ],
+            'services' => [
+                'app.header_locator' => new InMemoryClassLocator([$tenantHeader::class]),
+            ],
+        ]);
+
+        $registry = $container->get(MessageHeaderRegistry::class);
+
+        self::assertSame(FooHeader::class, $registry->headerClass('foo'));
+        self::assertSame(BazHeader::class, $registry->headerClass('baz'));
+        self::assertSame($applicationHeader::class, $registry->headerClass('application'));
+        self::assertSame($tenantHeader::class, $registry->headerClass('tenant'));
+    }
+
+    public function testHeaderLocatorServiceCanBeReplaced(): void
+    {
+        $container = Factory::create([
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'services' => [
+                Factory::HEADER_LOCATOR_ID => new InMemoryClassLocator([FooHeader::class]),
+            ],
+        ]);
+
+        self::assertSame(
+            ['foo' => FooHeader::class, 'legacyFoo' => FooHeader::class],
+            $container->get(MessageHeaderRegistry::class)->headerClasses(),
         );
     }
 

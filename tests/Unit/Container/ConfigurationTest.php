@@ -8,9 +8,11 @@ use Patchlevel\EventSourcing\Container\Configuration;
 use Patchlevel\EventSourcing\Container\ConfigurationNormalizer;
 use Patchlevel\EventSourcing\Container\InvalidConfiguration;
 use Patchlevel\EventSourcing\Metadata\Event\AttributeEventMetadataFactory;
+use Patchlevel\EventSourcing\Metadata\InMemoryClassLocator;
 use Patchlevel\EventSourcing\Repository\AggregateOutdated;
 use Patchlevel\EventSourcing\Repository\MessageDecorator\SplitStreamDecorator;
 use Patchlevel\EventSourcing\Store\AppendConditionNotMet;
+use Patchlevel\EventSourcing\Tests\Unit\Fixture\Header\FooHeader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -41,6 +43,7 @@ final class ConfigurationTest extends TestCase
                 'aggregates' => [],
                 'events' => [],
                 'headers' => [],
+                'header_locators' => [],
                 'event_bus' => ['enabled' => false, 'type' => 'default', 'service' => null, 'listeners' => []],
                 'command_bus' => [
                     'enabled' => true,
@@ -170,6 +173,18 @@ final class ConfigurationTest extends TestCase
         ]);
 
         self::assertSame([$decorator, 'app.message_decorator'], $config['message_decorators']);
+    }
+
+    public function testHeaderLocatorsAcceptObjectsAndIds(): void
+    {
+        $locator = new InMemoryClassLocator([FooHeader::class]);
+
+        $config = Configuration::normalize([
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'header_locators' => [$locator, 'app.header_locator'],
+        ]);
+
+        self::assertSame([$locator, 'app.header_locator'], $config['header_locators']);
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> */
