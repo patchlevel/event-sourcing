@@ -19,6 +19,19 @@ use Patchlevel\EventSourcing\Repository\MessageDecorator\SplitStreamDecorator;
 $eventMetadataFactory = new AttributeEventMetadataFactory();
 $decorator = new SplitStreamDecorator($eventMetadataFactory);
 ```
+### ContextDecorator
+
+The `ContextDecorator` gives every event its id and adds the current context,
+like the correlation and the [causation](causation.md) of the event.
+
+```php
+use Patchlevel\EventSourcing\Causation\CausationContext;
+use Patchlevel\EventSourcing\Causation\CausationPropagator;
+use Patchlevel\EventSourcing\Message\Decorator\ContextDecorator;
+
+$causationContext = new CausationContext();
+$decorator = new ContextDecorator(new CausationPropagator($causationContext));
+```
 ### ChainMessageDecorator
 
 To use multiple decorators at the same time, you can use the `ChainMessageDecorator`.
