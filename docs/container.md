@@ -184,6 +184,32 @@ $container = Factory::create([
 With the cryptography enabled, the cipher keys are stored in the `cryptography_keys` table.
 You can also use your own cipher key store with `cipher_key_store`.
 
+### Headers
+
+With `headers` you define the paths in which your [custom headers](message.md#custom-headers) are located.
+If you already know your header classes, or a library provides its own headers,
+you can add class locators with `header_locators`. Objects as well as service ids are accepted.
+
+```php
+use Patchlevel\EventSourcing\Container\Factory;
+use Patchlevel\EventSourcing\Metadata\InMemoryClassLocator;
+
+$container = Factory::create([
+    'connection' => ['url' => 'pdo-pgsql://user:secret@localhost/app'],
+    'headers' => ['src/Header'],
+    'header_locators' => [
+        new InMemoryClassLocator([ApplicationHeader::class]),
+    ],
+]);
+```
+The headers of the configured store and the `StreamStartHeader` of the [split stream](split-stream.md) decorator
+are always registered, you don't need to locate them.
+
+:::tip
+All locators are combined in the `event_sourcing.header_locator` service.
+You can replace it with your own `ClassLocator` in the `services` section.
+:::
+
 ### Services and parameters
 
 With `services` you add your own services to the container.
@@ -245,6 +271,7 @@ $container = Factory::create([
     'aggregates' => [],                 // paths to your aggregates
     'events' => [],                     // paths to your events
     'headers' => [],                    // paths to your custom headers
+    'header_locators' => [],            // class locators providing additional headers
     'event_bus' => [
         'enabled' => false,
         'type' => 'default',            // default, psr14 or custom

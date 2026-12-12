@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Patchlevel\EventSourcing\Metadata\Message;
 
 use Patchlevel\EventSourcing\Attribute\Header;
-use Patchlevel\EventSourcing\Metadata\ClassFinder;
+use Patchlevel\EventSourcing\Metadata\ClassLocator;
 use ReflectionClass;
 
 use function array_key_exists;
@@ -13,42 +13,47 @@ use function count;
 
 final class AttributeMessageHeaderRegistryFactory implements MessageHeaderRegistryFactory
 {
-    /** @param list<string> $paths */
-    public function create(array $paths): MessageHeaderRegistry
+    public function create(ClassLocator $locator): MessageHeaderRegistry
     {
-        $classes = (new ClassFinder())->findClassNames($paths);
-
         $names = [];
-        $aliases = [];
+        $aliasesByClass = [];
 
-        foreach ($classes as $class) {
+        foreach ($locator->locate() as $class) {
             $reflection = new ReflectionClass($class);
             $attributes = $reflection->getAttributes(Header::class);
 
             if (count($attributes) === 0) {
-                continue;
+                throw new ClassIsNotAHeader($class);
             }
 
             $attribute = $attributes[0]->newInstance();
-            $names[$attribute->name] = $class;
 
-            foreach ($attribute->aliases as $alias) {
-                if (array_key_exists($alias, $aliases)) {
-                    throw new HeaderAlreadyInRegistry($alias);
+            if (array_key_exists($attribute->name, $names)) {
+                if ($names[$attribute->name] === $class) {
+                    continue;
+                }
+
+                throw new HeaderAlreadyInRegistry($attribute->name, $names[$attribute->name], $class);
+            }
+
+            $names[$attribute->name] = $class;
+            $aliasesByClass[$class] = $attribute->aliases;
+        }
+
+        $aliases = [];
+
+        foreach ($aliasesByClass as $class => $classAliases) {
+            foreach ($classAliases as $alias) {
+                $registeredClass = $names[$alias] ?? $aliases[$alias] ?? null;
+
+                if ($registeredClass !== null) {
+                    throw new HeaderAlreadyInRegistry($alias, $registeredClass, $class);
                 }
 
                 $aliases[$alias] = $class;
             }
         }
 
-        $registry = MessageHeaderRegistry::createWithInternalHeaders($names);
-
-        foreach ($aliases as $alias => $class) {
-            if ($registry->hasHeaderName($alias)) {
-                throw new HeaderAlreadyInRegistry($alias);
-            }
-        }
-
-        return new MessageHeaderRegistry($registry->headerClasses() + $aliases);
+        return new MessageHeaderRegistry($names + $aliases);
     }
 }

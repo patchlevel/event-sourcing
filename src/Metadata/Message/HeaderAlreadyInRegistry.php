@@ -10,11 +10,17 @@ use function sprintf;
 
 final class HeaderAlreadyInRegistry extends MetadataException
 {
-    public function __construct(string $headerName)
+    /**
+     * @param class-string $registeredClass
+     * @param class-string $class
+     */
+    public function __construct(string $headerName, string $registeredClass, string $class)
     {
         parent::__construct(sprintf(
-            'The header name "%s" is already used in the registry. Maybe you defined an alias which is already used as header name or alias.',
+            'The header name "%s" is already used by "%s" and cannot be used by "%s".',
             $headerName,
+            $registeredClass,
+            $class,
         ));
     }
 }
