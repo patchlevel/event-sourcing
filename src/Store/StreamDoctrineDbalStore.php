@@ -442,6 +442,9 @@ final class StreamDoctrineDbalStore implements Store, ListenableStore, DoctrineS
             return;
         }
 
+        $isPostgres = $connection->getDatabasePlatform() instanceof PostgreSQLPlatform;
+        $jsonOptions = $isPostgres ? ['jsonb' => true] : [];
+
         $table = $schema->createTable($this->config['table_name']);
 
         $table->addColumn('id', Types::BIGINT)
@@ -458,6 +461,7 @@ final class StreamDoctrineDbalStore implements Store, ListenableStore, DoctrineS
             ->setLength(255)
             ->setNotnull(true);
         $table->addColumn('event_payload', Types::JSON)
+            ->setPlatformOptions($jsonOptions)
             ->setNotnull(true);
         $table->addColumn('recorded_on', Types::DATETIMETZ_IMMUTABLE)
             ->setNotnull(true);
@@ -465,13 +469,14 @@ final class StreamDoctrineDbalStore implements Store, ListenableStore, DoctrineS
             ->setNotnull(true)
             ->setDefault(false);
         $table->addColumn('custom_headers', Types::JSON)
+            ->setPlatformOptions($jsonOptions)
             ->setNotnull(true);
 
         $table->setPrimaryKey(['id']);
         $table->addUniqueIndex(['event_id']);
         $table->addUniqueIndex(['stream', 'playhead']);
 
-        if ($connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+        if ($isPostgres) {
             // the predicate is written the way postgres returns it, otherwise the schema diff never settles
             $table->addIndex(['stream', 'playhead'], options: ['where' => '(archived = false)']);
 

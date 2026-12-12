@@ -4908,6 +4908,31 @@ final class TaggableDoctrineDbalStoreTest extends TestCase
         self::assertEquals($expectedSchema, $schema);
     }
 
+    public function testConfigureSchemaWithJsonbOnPostgres(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('getDatabasePlatform')
+            ->willReturn(new PostgreSQLPlatform());
+
+        $doctrineDbalStore = new TaggableDoctrineDbalStore(
+            $connection,
+            $this->createMock(EventSerializer::class),
+            new EventRegistry([]),
+            $this->createMock(HeadersSerializer::class),
+        );
+
+        $schema = new Schema();
+        $doctrineDbalStore->configureSchema($schema, $connection);
+
+        $table = $schema->getTable('event_store');
+
+        self::assertSame(['jsonb' => true], $table->getColumn('event_payload')->getPlatformOptions());
+        self::assertSame(['jsonb' => true], $table->getColumn('tags')->getPlatformOptions());
+        self::assertSame(['jsonb' => true], $table->getColumn('custom_headers')->getPlatformOptions());
+    }
+
     public function testConfigureSchemaWithPartialIndexOnPostgres(): void
     {
         $connection = $this->createMock(Connection::class);
