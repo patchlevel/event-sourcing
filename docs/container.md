@@ -55,6 +55,8 @@ Some rules apply to all options:
   the events of a [decision](dynamic-consistency-boundary.md) and the events emitted by subscribers.
 * The [causation](causation.md) is enabled by default: every recorded event gets an event id, a correlation
   and its cause as headers. Your own `context_propagators` add more context to the events.
+* The [OpenTelemetry](opentelemetry.md) tracing is enabled by default as well. It does nothing until your application
+  configures the OpenTelemetry SDK.
 * An invalid configuration, like an unknown option or a wrong type, throws an `InvalidConfiguration` exception
   that names the exact path, for example `Unrecognized option "typ" under "event_sourcing.store"`.
 
@@ -336,6 +338,15 @@ $container = Factory::create([
     'message_decorators' => [],
     'causation' => ['enabled' => true],
     'context_propagators' => [],
+    'opentelemetry' => [
+        'enabled' => true,
+        'tracer_provider' => null,
+        'trace_parent' => [
+            'default' => 'link',
+            'groups' => ['processor' => 'child'],
+            'subscribers' => [],
+        ],
+    ],
     'services' => [],
     'parameters' => [],
 ]);
@@ -343,6 +354,7 @@ $container = Factory::create([
 :::note
 The `retry_strategies` replace the defaults as a whole.
 If you configure your own strategies, the default strategy has to be one of them.
+The same applies to the `groups` of the `trace_parent`.
 :::
 
 ## Framework integration

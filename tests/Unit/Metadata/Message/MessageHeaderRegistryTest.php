@@ -9,6 +9,7 @@ use Patchlevel\EventSourcing\Causation\Header\CorrelationHeader;
 use Patchlevel\EventSourcing\Metadata\Message\HeaderClassNotRegistered;
 use Patchlevel\EventSourcing\Metadata\Message\HeaderNameNotRegistered;
 use Patchlevel\EventSourcing\Metadata\Message\MessageHeaderRegistry;
+use Patchlevel\EventSourcing\OpenTelemetry\Header\TraceHeader;
 use Patchlevel\EventSourcing\Store\Header\StreamNameHeader;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Header\BazHeader;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Header\FooHeader;
@@ -109,5 +110,6 @@ final class MessageHeaderRegistryTest extends TestCase
         self::assertTrue($registry->hasHeaderName('tags'));
         self::assertSame(CorrelationHeader::class, $registry->headerClass('correlation'));
         self::assertSame(CausationHeader::class, $registry->headerClass('causation'));
+        self::assertSame(TraceHeader::class, $registry->headerClass('trace'));
     }
 }

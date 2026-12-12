@@ -6,6 +6,7 @@ namespace Patchlevel\EventSourcing\Metadata\Message;
 
 use Patchlevel\EventSourcing\Causation\Header\CausationHeader;
 use Patchlevel\EventSourcing\Causation\Header\CorrelationHeader;
+use Patchlevel\EventSourcing\OpenTelemetry\Header\TraceHeader;
 use Patchlevel\EventSourcing\Store\ArchivedHeader;
 use Patchlevel\EventSourcing\Store\Header\EventIdHeader;
 use Patchlevel\EventSourcing\Store\Header\IndexHeader;
@@ -90,6 +91,7 @@ final class MessageHeaderRegistry
             'tags' => TagsHeader::class,
             'correlation' => CorrelationHeader::class,
             'causation' => CausationHeader::class,
+            'trace' => TraceHeader::class,
         ];
 
         return new self($headerNameToClassMap + $internalHeaders);
