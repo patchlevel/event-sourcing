@@ -9,6 +9,7 @@ use Patchlevel\EventSourcing\CommandBus\HandlerProvider as CommandBusHandlerProv
 use Patchlevel\EventSourcing\Message\Context\ContextPropagator;
 use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Translator\Translator;
+use Patchlevel\EventSourcing\OpenTelemetry\TraceParent;
 use Patchlevel\EventSourcing\QueryBus\HandlerProvider as QueryBusHandlerProvider;
 use Patchlevel\EventSourcing\Repository\AggregateOutdated;
 use Patchlevel\EventSourcing\Snapshot\Adapter\SnapshotAdapter;
@@ -131,6 +132,15 @@ use function sprintf;
  *     message_decorators?: list<MessageDecorator|string>,
  *     causation?: bool|array{enabled?: bool},
  *     context_propagators?: list<ContextPropagator|string>,
+ *     opentelemetry?: bool|array{
+ *         enabled?: bool,
+ *         tracer_provider?: string|null,
+ *         trace_parent?: array{
+ *             default?: 'child'|'link'|'none',
+ *             groups?: array<string, 'child'|'link'|'none'>,
+ *             subscribers?: array<string, 'child'|'link'|'none'>,
+ *         },
+ *     },
  *     services?: array<string, object|Closure(Container): object>,
  *     parameters?: array<string, mixed>,
  * }
@@ -224,6 +234,15 @@ use function sprintf;
  *     message_decorators: list<MessageDecorator|string>,
  *     causation: array{enabled: bool},
  *     context_propagators: list<ContextPropagator|string>,
+ *     opentelemetry: array{
+ *         enabled: bool,
+ *         tracer_provider: string|null,
+ *         trace_parent: array{
+ *             default: 'child'|'link'|'none',
+ *             groups: array<string, 'child'|'link'|'none'>,
+ *             subscribers: array<string, 'child'|'link'|'none'>,
+ *         },
+ *     },
  *     services: array<string, object|Closure(Container): object>,
  *     parameters: array<string, mixed>,
  * }
@@ -428,6 +447,26 @@ final class Configuration
             'message_decorators' => ConfigurationNormalizer::services(MessageDecorator::class),
             'causation' => ConfigurationNormalizer::toggle(true, []),
             'context_propagators' => ConfigurationNormalizer::services(ContextPropagator::class),
+            'opentelemetry' => ConfigurationNormalizer::toggle(true, [
+                'tracer_provider' => ConfigurationNormalizer::string(null),
+                'trace_parent' => ConfigurationNormalizer::struct([
+                    'default' => ConfigurationNormalizer::enum(
+                        [TraceParent::Child->value, TraceParent::Link->value, TraceParent::None->value],
+                        TraceParent::Link->value,
+                    ),
+                    'groups' => ConfigurationNormalizer::map(
+                        ConfigurationNormalizer::requiredEnum(
+                            [TraceParent::Child->value, TraceParent::Link->value, TraceParent::None->value],
+                        ),
+                        ['processor' => TraceParent::Child->value],
+                    ),
+                    'subscribers' => ConfigurationNormalizer::map(
+                        ConfigurationNormalizer::requiredEnum(
+                            [TraceParent::Child->value, TraceParent::Link->value, TraceParent::None->value],
+                        ),
+                    ),
+                ]),
+            ]),
             'services' => ConfigurationNormalizer::map(ConfigurationNormalizer::typed(
                 'object|\\Closure(\\Patchlevel\\EventSourcing\\Container\\Container): object',
                 ConfigurationNormalizer::object(),

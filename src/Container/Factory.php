@@ -20,6 +20,7 @@ use Doctrine\Migrations\Tools\Console\Command\DiffCommand;
 use Doctrine\Migrations\Tools\Console\Command\ExecuteCommand;
 use Doctrine\Migrations\Tools\Console\Command\MigrateCommand;
 use Doctrine\Migrations\Tools\Console\Command\StatusCommand;
+use OpenTelemetry\API\Trace\TracerProviderInterface;
 use Patchlevel\EventSourcing\Causation\CausationCommandBus;
 use Patchlevel\EventSourcing\Causation\CausationConsumer;
 use Patchlevel\EventSourcing\Causation\CausationContext;
@@ -88,6 +89,14 @@ use Patchlevel\EventSourcing\Metadata\Message\MessageHeaderRegistry;
 use Patchlevel\EventSourcing\Metadata\Message\MessageHeaderRegistryFactory;
 use Patchlevel\EventSourcing\Metadata\Subscriber\AttributeSubscriberMetadataFactory;
 use Patchlevel\EventSourcing\Metadata\Subscriber\SubscriberMetadataFactory;
+use Patchlevel\EventSourcing\OpenTelemetry\TraceParent;
+use Patchlevel\EventSourcing\OpenTelemetry\TracePropagator;
+use Patchlevel\EventSourcing\OpenTelemetry\TracingCommandBus;
+use Patchlevel\EventSourcing\OpenTelemetry\TracingConsumer;
+use Patchlevel\EventSourcing\OpenTelemetry\TracingEventAppender;
+use Patchlevel\EventSourcing\OpenTelemetry\TracingMiddleware;
+use Patchlevel\EventSourcing\OpenTelemetry\TracingQueryBus;
+use Patchlevel\EventSourcing\OpenTelemetry\TracingRepositoryManager;
 use Patchlevel\EventSourcing\Projection\ProjectionBuilder;
 use Patchlevel\EventSourcing\Projection\StoreProjectionBuilder;
 use Patchlevel\EventSourcing\QueryBus\ChainHandlerProvider as QueryChainHandlerProvider;
@@ -621,8 +630,9 @@ final class Factory
     private static function configureContext(array $config, Container $container): void
     {
         $causation = $config['causation']['enabled'];
+        $openTelemetry = $config['opentelemetry']['enabled'];
 
-        if (!$causation && $config['context_propagators'] === []) {
+        if (!$causation && !$openTelemetry && $config['context_propagators'] === []) {
             return;
         }
 
@@ -642,6 +652,9 @@ final class Factory
             static fn (Container $container): ChainContextPropagator => new ChainContextPropagator([
                 ...$causation ?
             [$container->get(CausationPropagator::class)] :
+            [],
+                ...$openTelemetry ?
+            [new TracePropagator()] :
             [],
                 ...self::resolveServices($container, $config['context_propagators'], ContextPropagator::class),
             ]),
@@ -706,6 +719,19 @@ final class Factory
             );
         }
 
+        if ($config['opentelemetry']['enabled']) {
+            // one span for a command and its retries, inside of the causation to know the id of the command
+            $container->decorate(
+                CommandBus::class,
+                TracingCommandBus::class,
+                static fn (Container $container, CommandBus $inner): TracingCommandBus => new TracingCommandBus(
+                    $inner,
+                    self::tracerProvider($config, $container),
+                    $container->has(CausationContext::class) ? $container->get(CausationContext::class) : null,
+                ),
+            );
+        }
+
         if (!$config['causation']['enabled']) {
             return;
         }
@@ -747,6 +773,17 @@ final class Factory
                 ),
             );
             $container->alias(Consumer::class, DefaultConsumer::class);
+
+            if ($config['opentelemetry']['enabled']) {
+                $container->decorate(
+                    Consumer::class,
+                    TracingConsumer::class,
+                    static fn (Container $container, Consumer $inner): TracingConsumer => new TracingConsumer(
+                        $inner,
+                        self::tracerProvider($config, $container),
+                    ),
+                );
+            }
 
             if ($config['causation']['enabled']) {
                 $container->decorate(
@@ -818,6 +855,19 @@ final class Factory
             ),
         );
         $container->alias(QueryBus::class, SyncQueryBus::class);
+
+        if (!$config['opentelemetry']['enabled']) {
+            return;
+        }
+
+        $container->decorate(
+            QueryBus::class,
+            TracingQueryBus::class,
+            static fn (Container $container, QueryBus $inner): TracingQueryBus => new TracingQueryBus(
+                $inner,
+                self::tracerProvider($config, $container),
+            ),
+        );
     }
 
     /** @param NormalizedConfig $config */
@@ -937,6 +987,17 @@ final class Factory
         );
         $container->alias(EventAppender::class, StoreEventAppender::class);
 
+        if ($config['opentelemetry']['enabled']) {
+            $container->decorate(
+                EventAppender::class,
+                TracingEventAppender::class,
+                static fn (Container $container, EventAppender $inner): TracingEventAppender => new TracingEventAppender(
+                    $inner,
+                    self::tracerProvider($config, $container),
+                ),
+            );
+        }
+
         $container->bind(
             DecisionFactory::class,
             static fn (Container $container): DecisionFactory => new DecisionFactory(
@@ -1029,6 +1090,21 @@ final class Factory
             ),
         );
         $container->alias(RepositoryManager::class, DefaultRepositoryManager::class);
+
+        if (!$config['opentelemetry']['enabled']) {
+            return;
+        }
+
+        // inside of the sync subscription engine, the span of a save does not cover the subscribers
+        $container->decorate(
+            RepositoryManager::class,
+            TracingRepositoryManager::class,
+            static fn (Container $container, RepositoryManager $inner): TracingRepositoryManager => new TracingRepositoryManager(
+                $inner,
+                $container->get(AggregateRootRegistry::class),
+                self::tracerProvider($config, $container),
+            ),
+        );
     }
 
     private static function configureCommands(Container $container): void
@@ -1354,6 +1430,16 @@ final class Factory
                     ...$config['causation']['enabled'] ?
                     [new CausationMiddleware($container->get(CausationContext::class))] :
                     [],
+                    ...$config['opentelemetry']['enabled'] ?
+                    [
+                        new TracingMiddleware(
+                            self::tracerProvider($config, $container),
+                            TraceParent::from($config['opentelemetry']['trace_parent']['default']),
+                            array_map(TraceParent::from(...), $config['opentelemetry']['trace_parent']['groups']),
+                            array_map(TraceParent::from(...), $config['opentelemetry']['trace_parent']['subscribers']),
+                        ),
+                    ] :
+                    [],
                     ...self::resolveServices($container, $subscription['middlewares'], SubscriberMiddleware::class),
                 ],
             ),
@@ -1527,6 +1613,22 @@ final class Factory
                 self::resolveServices($container, $migration['translators'], Translator::class),
             ),
         );
+    }
+
+    /**
+     * Without a configured service the global tracer provider is used, which an application may register late.
+     *
+     * @param NormalizedConfig $config
+     */
+    private static function tracerProvider(array $config, Container $container): TracerProviderInterface|null
+    {
+        $service = $config['opentelemetry']['tracer_provider'];
+
+        if ($service === null) {
+            return null;
+        }
+
+        return self::resolveService($container, $service, TracerProviderInterface::class);
     }
 
     private static function logger(Container $container): LoggerInterface|null

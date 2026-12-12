@@ -34,6 +34,7 @@
     "php": "~8.4.0 || ~8.5.0 || ~8.6.0",
     "doctrine/dbal": "^4.4.0",
     "doctrine/migrations": "^3.3.2",
+    "open-telemetry/api": "^1.6.0",
     "patchlevel/hydrator": "^2.0.2",
     "patchlevel/worker": "^1.7.0",
     "psr/cache": "^2.0.0 || ^3.0.0",
