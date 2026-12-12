@@ -6,13 +6,14 @@ namespace Patchlevel\EventSourcing\Container;
 
 use Closure;
 use Patchlevel\EventSourcing\CommandBus\HandlerProvider as CommandBusHandlerProvider;
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Translator\Translator;
 use Patchlevel\EventSourcing\QueryBus\HandlerProvider as QueryBusHandlerProvider;
 use Patchlevel\EventSourcing\Repository\AggregateOutdated;
-use Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator;
 use Patchlevel\EventSourcing\Snapshot\Adapter\SnapshotAdapter;
 use Patchlevel\EventSourcing\Store\AppendConditionNotMet;
 use Patchlevel\EventSourcing\Subscription\Cleanup\CleanupTaskHandler;
+use Patchlevel\EventSourcing\Subscription\Engine\SubscriberMiddleware;
 use Patchlevel\EventSourcing\Subscription\Subscriber\ArgumentResolver\ArgumentResolver;
 use Patchlevel\Hydrator\Extension;
 use Patchlevel\Hydrator\Extension\Cryptography\Cipher\OpensslCipherKeyFactory;
@@ -107,6 +108,7 @@ use function sprintf;
  *         event_filtered_message_loader?: bool|array{enabled?: bool},
  *         event_emitter?: bool|array{enabled?: bool},
  *         argument_resolvers?: list<ArgumentResolver|string>,
+ *         middlewares?: list<SubscriberMiddleware|string>,
  *         cleanup_task_handlers?: list<CleanupTaskHandler|string>,
  *     },
  *     dcb?: bool|array{enabled?: bool},
@@ -201,6 +203,7 @@ use function sprintf;
  *         event_filtered_message_loader: array{enabled: bool},
  *         event_emitter: array{enabled: bool},
  *         argument_resolvers: list<ArgumentResolver|string>,
+ *         middlewares: list<SubscriberMiddleware|string>,
  *         cleanup_task_handlers: list<CleanupTaskHandler|string>,
  *     },
  *     dcb: array{enabled: bool},
@@ -396,6 +399,7 @@ final class Configuration
                 'event_filtered_message_loader' => ConfigurationNormalizer::toggle(false, []),
                 'event_emitter' => ConfigurationNormalizer::toggle(false, []),
                 'argument_resolvers' => ConfigurationNormalizer::services(ArgumentResolver::class),
+                'middlewares' => ConfigurationNormalizer::services(SubscriberMiddleware::class),
                 'cleanup_task_handlers' => ConfigurationNormalizer::services(CleanupTaskHandler::class),
             ]),
             'dcb' => ConfigurationNormalizer::toggle(false, []),

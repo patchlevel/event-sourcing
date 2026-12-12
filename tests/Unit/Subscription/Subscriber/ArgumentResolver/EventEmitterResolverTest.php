@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Tests\Unit\Subscription\Subscriber\ArgumentResolver;
 
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Metadata\Subscriber\ArgumentMetadata;
 use Patchlevel\EventSourcing\Metadata\Subscriber\SubscriberMetadata;
+use Patchlevel\EventSourcing\Store\Header\StreamNameHeader;
 use Patchlevel\EventSourcing\Store\InMemoryStore;
 use Patchlevel\EventSourcing\Store\Store;
 use Patchlevel\EventSourcing\Subscription\Status;
@@ -69,6 +71,33 @@ final class EventEmitterResolverTest extends TestCase
         $emitter->emit([new stdClass()]);
 
         self::assertSame(['subscription_foo'], $store->streams());
+    }
+
+    public function testResolvedEmitterDecoratesTheEvents(): void
+    {
+        $event = new stdClass();
+
+        $message = Message::create($event)->withHeader(new StreamNameHeader('subscription_foo'));
+        $decoratedMessage = Message::create($event)->withHeader(new StreamNameHeader('decorated'));
+
+        $decorator = $this->createMock(MessageDecorator::class);
+        $decorator->expects($this->once())->method('__invoke')->with($message)->willReturn($decoratedMessage);
+
+        $store = $this->createMock(Store::class);
+        $store->expects($this->once())->method('save')->with($decoratedMessage);
+
+        $resolver = new EventEmitterResolver($store, $decorator);
+
+        $emitter = $resolver->resolve(
+            new ArgumentMetadata('emitter', Type::object(EventEmitter::class)),
+            new ArgumentResolverContext(
+                new Message(new stdClass()),
+                new Subscription('foo', status: Status::Active),
+                new SubscriberMetadata('foo'),
+            ),
+        );
+
+        $emitter->emit([$event]);
     }
 
     public function testPartitionEmitsToTheStreamOfItsSubscriber(): void

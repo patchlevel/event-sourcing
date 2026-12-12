@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Patchlevel\EventSourcing\Tests\Unit\DecisionModel;
 
 use Patchlevel\EventSourcing\DecisionModel\StoreEventAppender;
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Serializer\EventTagExtractor;
 use Patchlevel\EventSourcing\Store\AppendCondition;
@@ -48,6 +49,32 @@ final class StoreEventAppenderTest extends TestCase
         $appender = new StoreEventAppender($store);
 
         $appender->append([$expectedEvent]);
+    }
+
+    public function testAppendedEventsAreDecorated(): void
+    {
+        $event = new ProfileCreated(
+            ProfileId::fromString('1'),
+            Email::fromString('info@patchlevel.de'),
+        );
+
+        $message = (new Message($event))
+            ->withHeader(new TagsHeader([]))
+            ->withHeader(new StreamNameHeader('main'));
+
+        $decoratedMessage = (new Message($event))
+            ->withHeader(new TagsHeader(['decorated']))
+            ->withHeader(new StreamNameHeader('main'));
+
+        $decorator = $this->createMock(MessageDecorator::class);
+        $decorator->expects($this->once())->method('__invoke')->with($message)->willReturn($decoratedMessage);
+
+        $store = $this->createMock(AppendStore::class);
+        $store->expects($this->once())->method('append')->with([$decoratedMessage], null);
+
+        $appender = new StoreEventAppender($store, messageDecorator: $decorator);
+
+        $appender->append([$event]);
     }
 
     public function testAppendEventsWithCondition(): void

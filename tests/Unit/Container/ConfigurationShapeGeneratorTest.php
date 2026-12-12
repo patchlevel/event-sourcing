@@ -7,7 +7,7 @@ namespace Patchlevel\EventSourcing\Tests\Unit\Container;
 use Patchlevel\EventSourcing\CommandBus\HandlerProvider;
 use Patchlevel\EventSourcing\Container\ConfigurationNormalizer;
 use Patchlevel\EventSourcing\Container\ConfigurationShapeGenerator;
-use Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator;
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
@@ -66,8 +66,8 @@ final class ConfigurationShapeGeneratorTest extends TestCase
             namespace Patchlevel\EventSourcing\Container;
 
             use Patchlevel\EventSourcing\CommandBus\HandlerProvider as CommandBusHandlerProvider;
+            use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
             use Patchlevel\EventSourcing\Repository\AggregateOutdated;
-            use Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator;
             use Throwable;
 
             use function sprintf;

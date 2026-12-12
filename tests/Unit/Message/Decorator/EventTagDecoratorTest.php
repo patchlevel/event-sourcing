@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Patchlevel\EventSourcing\Tests\Unit\Repository\MessageDecorator;
+namespace Patchlevel\EventSourcing\Tests\Unit\Message\Decorator;
 
+use Patchlevel\EventSourcing\Message\Decorator\EventTagDecorator;
 use Patchlevel\EventSourcing\Message\Message;
-use Patchlevel\EventSourcing\Repository\MessageDecorator\EventTagDecorator;
 use Patchlevel\EventSourcing\Serializer\EventTagExtractor;
 use Patchlevel\EventSourcing\Store\Header\TagsHeader;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Email;
