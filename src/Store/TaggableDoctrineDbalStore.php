@@ -679,6 +679,7 @@ final class TaggableDoctrineDbalStore implements Store, AppendStore, ListenableS
             ->setLength(255)
             ->setNotnull(true);
         $table->addColumn('event_payload', Types::JSON)
+            ->setPlatformOptions($this->isPostgres ? ['jsonb' => true] : [])
             ->setNotnull(true);
         $table->addColumn('recorded_on', Types::DATETIMETZ_IMMUTABLE)
             ->setNotnull(true);
@@ -691,6 +692,7 @@ final class TaggableDoctrineDbalStore implements Store, AppendStore, ListenableS
             ->setNotnull(false);
 
         $table->addColumn('custom_headers', Types::JSON)
+            ->setPlatformOptions($this->isPostgres ? ['jsonb' => true] : [])
             ->setNotnull(true);
 
         $table->addPrimaryKeyConstraint(
