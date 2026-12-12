@@ -36,6 +36,20 @@ final class LayerDependenciesTest
         );
     }
 
+    public function testCausationCanOnlyDependOnAllowedLayers(): Rule
+    {
+        return $this->layerCanOnlyDependOnAllowedLayers(
+            $this->layer('Causation'),
+            [
+                $this->layer('CommandBus'),
+                $this->layer('EventBus'),
+                $this->layer('Message'),
+                $this->layer('Store'),
+                $this->layer('Subscription'),
+            ],
+        );
+    }
+
     public function testClockCanOnlyDependOnAllowedLayers(): Rule
     {
         return $this->layerCanOnlyDependOnAllowedLayers($this->layer('Clock'));
@@ -139,6 +153,8 @@ final class LayerDependenciesTest
             [
                 $this->layer('Aggregate'),
                 $this->layer('Attribute'),
+                // the headers of the causation are internal headers
+                $this->layer('Causation\Header'),
                 $this->metadataLayer(),
                 $this->layer('Store'),
             ],

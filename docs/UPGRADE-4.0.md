@@ -767,6 +767,18 @@ The `message_decorators` of the container are now also called for the events of 
 There the message has no `PlayheadHeader` and no `RecordedOnHeader` yet.
 If one of your decorators reads them, check with `Message::hasHeader()` first.
 
+### Reserved header names
+
+The header names `correlation` and `causation` are used by the library now.
+If you have your own headers with one of these names, they collide with the [causation](causation.md).
+Rename your headers and migrate the stored events, or set `causation` to `false` in the container.
+
+### Event ids are assigned before the store
+
+With the causation enabled, which is the default in the container, every event gets its `EventIdHeader`
+when it is decorated and no longer by the store. A message decorator or a listener of the event bus
+that compares whole messages sees one more header. Set `causation` to `false` in the container to get the old behaviour.
+
 ## Hydrator
 
 `patchlevel/hydrator` has been updated to version 2.0.
