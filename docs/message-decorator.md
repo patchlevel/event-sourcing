@@ -24,8 +24,8 @@ $decorator = new SplitStreamDecorator($eventMetadataFactory);
 To use multiple decorators at the same time, you can use the `ChainMessageDecorator`.
 
 ```php
-use Patchlevel\EventSourcing\Repository\MessageDecorator\ChainMessageDecorator;
-use Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator;
+use Patchlevel\EventSourcing\Message\Decorator\ChainMessageDecorator;
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 
 /**
  * @var MessageDecorator $decorator1
@@ -42,10 +42,10 @@ To use the message decorator, you have to pass it to the `DefaultRepositoryManag
 which will then pass it to all Repositories.
 
 ```php
+use Patchlevel\EventSourcing\Message\Decorator\ChainMessageDecorator;
 use Patchlevel\EventSourcing\Metadata\AggregateRoot\AggregateRootRegistry;
 use Patchlevel\EventSourcing\Metadata\Event\EventMetadataFactory;
 use Patchlevel\EventSourcing\Repository\DefaultRepositoryManager;
-use Patchlevel\EventSourcing\Repository\MessageDecorator\ChainMessageDecorator;
 use Patchlevel\EventSourcing\Repository\MessageDecorator\SplitStreamDecorator;
 use Patchlevel\EventSourcing\Store\Store;
 
@@ -70,6 +70,34 @@ $repository = $repositoryManager->get(Profile::class);
 You can find out more about the [repository](repository.md).
 :::
 
+Events are not only recorded by aggregates.
+The `StoreEventAppender` of the [dynamic consistency boundary](dynamic-consistency-boundary.md)
+and the `EventEmitterResolver` for the [event emitter](subscription.md#event-emitter-resolver) of a subscriber
+take a message decorator as well.
+
+```php
+use Patchlevel\EventSourcing\DecisionModel\StoreEventAppender;
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
+use Patchlevel\EventSourcing\Store\AppendStore;
+use Patchlevel\EventSourcing\Subscription\Subscriber\ArgumentResolver\EventEmitterResolver;
+
+/**
+ * @var AppendStore $store
+ * @var MessageDecorator $decorator
+ */
+$eventAppender = new StoreEventAppender($store, messageDecorator: $decorator);
+
+$eventEmitterResolver = new EventEmitterResolver($store, $decorator);
+```
+:::warning
+Only a repository sets the `PlayheadHeader` and the `RecordedOnHeader` before the decorator is called.
+A decorator that is used for all three should not rely on them.
+:::
+
+:::note
+The `SplitStreamDecorator` is only meant for repositories, a stream is not split by the other two.
+:::
+
 ## Create own decorator
 
 You can also use this feature to add your own metadata to your events. For this, the `Message` has extra methods:
@@ -77,8 +105,8 @@ You can also use this feature to add your own metadata to your events. For this,
 
 ```php
 use Patchlevel\EventSourcing\Attribute\Header;
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Message;
-use Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator;
 
 #[Header('system')]
 final class SystemHeader

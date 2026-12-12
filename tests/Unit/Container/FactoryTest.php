@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Tests\Unit\Container;
 
+use ArrayObject;
+use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -12,6 +14,10 @@ use Patchlevel\EventSourcing\Attribute\Answer;
 use Patchlevel\EventSourcing\Attribute\Event;
 use Patchlevel\EventSourcing\Attribute\EventTag;
 use Patchlevel\EventSourcing\Attribute\Handle;
+use Patchlevel\EventSourcing\Attribute\OnFailed;
+use Patchlevel\EventSourcing\Attribute\RetryStrategy as RetryStrategyName;
+use Patchlevel\EventSourcing\Attribute\Subscribe;
+use Patchlevel\EventSourcing\Attribute\Subscriber;
 use Patchlevel\EventSourcing\Clock\FrozenClock;
 use Patchlevel\EventSourcing\Clock\SystemClock;
 use Patchlevel\EventSourcing\CommandBus\CommandBus;
@@ -43,6 +49,8 @@ use Patchlevel\EventSourcing\EventBus\DefaultConsumer;
 use Patchlevel\EventSourcing\EventBus\DefaultEventBus;
 use Patchlevel\EventSourcing\EventBus\EventBus;
 use Patchlevel\EventSourcing\EventBus\ListenerProvider;
+use Patchlevel\EventSourcing\Message\Decorator\ChainMessageDecorator;
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Message\Serializer\DefaultHeadersSerializer;
 use Patchlevel\EventSourcing\Message\Serializer\HeadersSerializer;
@@ -64,8 +72,6 @@ use Patchlevel\EventSourcing\Projection\StoreProjectionBuilder;
 use Patchlevel\EventSourcing\QueryBus\QueryBus;
 use Patchlevel\EventSourcing\QueryBus\SyncQueryBus;
 use Patchlevel\EventSourcing\Repository\DefaultRepositoryManager;
-use Patchlevel\EventSourcing\Repository\MessageDecorator\ChainMessageDecorator;
-use Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator;
 use Patchlevel\EventSourcing\Repository\MessageDecorator\SplitStreamDecorator;
 use Patchlevel\EventSourcing\Repository\RepositoryManager;
 use Patchlevel\EventSourcing\Schema\DoctrineSchemaListener;
@@ -91,25 +97,35 @@ use Patchlevel\EventSourcing\Store\StreamDoctrineDbalStore;
 use Patchlevel\EventSourcing\Store\TaggableDoctrineDbalStore;
 use Patchlevel\EventSourcing\Subscription\Cleanup\Cleaner;
 use Patchlevel\EventSourcing\Subscription\Cleanup\Dbal\DropTableTask;
+use Patchlevel\EventSourcing\Subscription\Engine\Command\Boot;
+use Patchlevel\EventSourcing\Subscription\Engine\Command\Run;
+use Patchlevel\EventSourcing\Subscription\Engine\Command\Setup;
 use Patchlevel\EventSourcing\Subscription\Engine\DefaultSubscriptionEngine;
 use Patchlevel\EventSourcing\Subscription\Engine\Event\OnSubscriptionRemoved;
 use Patchlevel\EventSourcing\Subscription\Engine\EventFilteredStoreMessageLoader;
 use Patchlevel\EventSourcing\Subscription\Engine\GapResolverStoreMessageLoader;
 use Patchlevel\EventSourcing\Subscription\Engine\MessageLoader;
 use Patchlevel\EventSourcing\Subscription\Engine\StoreMessageLoader;
+use Patchlevel\EventSourcing\Subscription\Engine\SubscriberCall;
+use Patchlevel\EventSourcing\Subscription\Engine\SubscriberCallType;
+use Patchlevel\EventSourcing\Subscription\Engine\SubscriberMiddleware;
 use Patchlevel\EventSourcing\Subscription\Engine\SubscriptionEngine;
 use Patchlevel\EventSourcing\Subscription\Engine\ThrowOnErrorSubscriptionEngine;
+use Patchlevel\EventSourcing\Subscription\Lookup\Lookup;
 use Patchlevel\EventSourcing\Subscription\Repository\RunSubscriptionEngineRepositoryManager;
 use Patchlevel\EventSourcing\Subscription\RetryStrategy\ClockBasedRetryStrategy;
 use Patchlevel\EventSourcing\Subscription\RetryStrategy\NoRetryStrategy;
 use Patchlevel\EventSourcing\Subscription\RetryStrategy\RetryStrategyRepository;
+use Patchlevel\EventSourcing\Subscription\RunMode;
 use Patchlevel\EventSourcing\Subscription\Store\DoctrineSubscriptionStore;
 use Patchlevel\EventSourcing\Subscription\Store\SubscriptionStore;
+use Patchlevel\EventSourcing\Subscription\Subscriber\EventEmitter\EventEmitter;
 use Patchlevel\EventSourcing\Subscription\Subscriber\MetadataSubscriberAccessorRepository;
 use Patchlevel\EventSourcing\Subscription\Subscriber\SubscriberAccessorRepository;
 use Patchlevel\EventSourcing\Subscription\Subscription;
 use Patchlevel\EventSourcing\Tests\Unit\Container\Fixture\ArrayContainer;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\CreateProfile;
+use Patchlevel\EventSourcing\Tests\Unit\Fixture\Email;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\OtherQueryProfile;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileCreated;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileId;
@@ -127,10 +143,12 @@ use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use RuntimeException;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Throwable;
 
 use function array_keys;
 use function array_map;
@@ -1213,5 +1231,245 @@ final class FactoryTest extends TestCase
         self::assertSame($clock, $container->get(ClockInterface::class));
         self::assertArrayNotHasKey(ClockInterface::class, $services);
         self::assertArrayHasKey(Connection::class, $services);
+    }
+
+    public function testCustomMessageDecoratorsDecorateTheEventsOfADecision(): void
+    {
+        $event = new ProfileVisited(ProfileId::fromString('1'));
+        $decoratedMessage = Message::create($event)->withHeader(new StreamNameHeader('decorated'));
+
+        $decorator = $this->createMock(MessageDecorator::class);
+        $decorator->expects($this->once())->method('__invoke')
+            ->with(
+                Message::create($event)
+                    ->withHeader(new StreamNameHeader('main'))
+                    ->withHeader(new TagsHeader([])),
+            )
+            ->willReturn($decoratedMessage);
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'dcb' => true,
+            'message_decorators' => [$decorator],
+        ];
+        $container = Factory::create($configuration);
+
+        $container->get(EventAppender::class)->append([$event]);
+
+        self::assertSame(['decorated'], $container->get(Store::class)->streams());
+    }
+
+    public function testCustomMessageDecoratorsDecorateTheEmittedEvents(): void
+    {
+        $emitted = new ProfileVisited(ProfileId::fromString('2'));
+
+        $subscriber = new #[Subscriber('emitting', RunMode::FromBeginning)]
+        class ($emitted) {
+            public function __construct(
+                private readonly ProfileVisited $emitted,
+            ) {
+            }
+
+            #[Subscribe(ProfileCreated::class)]
+            public function onProfileCreated(EventEmitter $emitter): void
+            {
+                $emitter->emit([$this->emitted]);
+            }
+        };
+
+        $decorator = $this->createMock(MessageDecorator::class);
+        $decorator->expects($this->once())->method('__invoke')
+            ->with(Message::create($emitted)->withHeader(new StreamNameHeader('subscription_emitting')))
+            ->willReturn(Message::create($emitted)->withHeader(new StreamNameHeader('decorated')));
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'subscription' => [
+                'subscribers' => [$subscriber],
+                'store' => ['type' => 'in_memory'],
+                'event_emitter' => true,
+            ],
+            'message_decorators' => [$decorator],
+        ];
+        $container = Factory::create($configuration);
+
+        $engine = $container->get(SubscriptionEngine::class);
+        $engine->execute(new Setup());
+        $engine->execute(new Boot());
+
+        // events are only emitted by an active subscription, not while booting
+        $store = $container->get(Store::class);
+        $store->save(
+            Message::create(new ProfileCreated(ProfileId::fromString('1'), Email::fromString('info@patchlevel.de')))
+                ->withHeader(new StreamNameHeader('profile-1')),
+        );
+
+        $engine->execute(new Run());
+
+        self::assertSame(['profile-1', 'decorated'], $store->streams());
+    }
+
+    public function testSubscriberMiddlewaresWrapTheSubscribers(): void
+    {
+        /** @var ArrayObject<int, string> $log */
+        $log = new ArrayObject();
+
+        $subscriber = new #[Subscriber('profile', RunMode::FromBeginning)]
+        class ($log) {
+            public function __construct(
+                private readonly ArrayObject $log,
+            ) {
+            }
+
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(ProfileVisited $event): void
+            {
+                $this->log[] = 'subscriber';
+            }
+        };
+
+        $middleware = new class ($log) implements SubscriberMiddleware {
+            public function __construct(
+                private readonly ArrayObject $log,
+            ) {
+            }
+
+            public function handle(SubscriberCall $call, Closure $next): void
+            {
+                $this->log[] = 'object';
+                $next();
+            }
+        };
+
+        $serviceMiddleware = new class ($log) implements SubscriberMiddleware {
+            public function __construct(
+                private readonly ArrayObject $log,
+            ) {
+            }
+
+            public function handle(SubscriberCall $call, Closure $next): void
+            {
+                $this->log[] = 'service';
+                $next();
+            }
+        };
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'subscription' => [
+                'subscribers' => [$subscriber],
+                'store' => ['type' => 'in_memory'],
+                'middlewares' => [$middleware, 'app.subscriber_middleware'],
+            ],
+            'services' => ['app.subscriber_middleware' => $serviceMiddleware],
+        ];
+        $container = Factory::create($configuration);
+
+        $container->get(Store::class)->save(
+            Message::create(new ProfileVisited(ProfileId::fromString('1')))
+                ->withHeader(new StreamNameHeader('profile-1')),
+        );
+
+        $engine = $container->get(SubscriptionEngine::class);
+        $engine->execute(new Setup());
+        $engine->execute(new Boot());
+
+        self::assertSame(['object', 'service', 'subscriber'], $log->getArrayCopy());
+    }
+
+    public function testSubscribersCanLookupMessages(): void
+    {
+        $subscriber = new #[Subscriber('profile', RunMode::FromBeginning)]
+        class {
+            /** @var list<Message>|null */
+            public array|null $messages = null;
+
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(Lookup $lookup): void
+            {
+                $this->messages = $lookup->currentStream()->fetchAll()->toList();
+            }
+        };
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'subscription' => [
+                'subscribers' => [$subscriber],
+                'store' => ['type' => 'in_memory'],
+            ],
+        ];
+        $container = Factory::create($configuration);
+
+        $first = new ProfileVisited(ProfileId::fromString('1'));
+        $second = new ProfileVisited(ProfileId::fromString('1'));
+
+        $container->get(Store::class)->save(
+            Message::create($first)->withHeader(new StreamNameHeader('profile-1')),
+            Message::create($second)->withHeader(new StreamNameHeader('profile-1')),
+        );
+
+        $engine = $container->get(SubscriptionEngine::class);
+        $engine->execute(new Setup());
+        $engine->execute(new Boot());
+
+        // the lookup of the second message finds the first one
+        self::assertNotNull($subscriber->messages);
+        self::assertCount(1, $subscriber->messages);
+        self::assertSame($first, $subscriber->messages[0]->event());
+    }
+
+    public function testSubscriberMiddlewaresWrapTheFailedMethod(): void
+    {
+        $subscriber = new #[Subscriber('profile', RunMode::FromBeginning)]
+        #[RetryStrategyName('no_retry')]
+        class {
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(ProfileVisited $event): void
+            {
+                throw new RuntimeException('ERROR');
+            }
+
+            #[OnFailed]
+            public function onFailed(Message $message, Throwable $throwable): void
+            {
+            }
+        };
+
+        $middleware = new class implements SubscriberMiddleware {
+            /** @var list<SubscriberCallType> */
+            public array $types = [];
+
+            public function handle(SubscriberCall $call, Closure $next): void
+            {
+                $this->types[] = $call->type;
+                $next();
+            }
+        };
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'subscription' => [
+                'subscribers' => [$subscriber],
+                'store' => ['type' => 'in_memory'],
+                'middlewares' => [$middleware],
+            ],
+        ];
+        $container = Factory::create($configuration);
+
+        $container->get(Store::class)->save(
+            Message::create(new ProfileVisited(ProfileId::fromString('1')))
+                ->withHeader(new StreamNameHeader('profile-1')),
+        );
+
+        $engine = $container->get(SubscriptionEngine::class);
+        $engine->execute(new Setup());
+        $engine->execute(new Boot());
+
+        self::assertSame([SubscriberCallType::Subscribe, SubscriberCallType::Failed], $middleware->types);
     }
 }

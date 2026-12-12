@@ -51,6 +51,8 @@ Some rules apply to all options:
   If you configure such a section with an array, it is enabled automatically.
 * Lists of services like `subscribers`, `upcasters` or `message_decorators` accept objects as well as service ids.
   Service ids are resolved from the container or from an [external container](#framework-integration).
+* The `message_decorators` decorate every event the library records: the events of aggregates,
+  the events of a [decision](dynamic-consistency-boundary.md) and the events emitted by subscribers.
 * An invalid configuration, like an unknown option or a wrong type, throws an `InvalidConfiguration` exception
   that names the exact path, for example `Unrecognized option "typ" under "event_sourcing.store"`.
 
@@ -310,6 +312,7 @@ $container = Factory::create([
         'event_filtered_message_loader' => false,
         'event_emitter' => false,
         'argument_resolvers' => [],
+        'middlewares' => [],
         'cleanup_task_handlers' => [],
     ],
     'dcb' => false,

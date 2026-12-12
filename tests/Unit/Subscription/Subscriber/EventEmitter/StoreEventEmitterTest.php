@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Tests\Unit\Subscription\Subscriber\EventEmitter;
 
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
+use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Store\Criteria\Criteria;
 use Patchlevel\EventSourcing\Store\Criteria\StreamCriterion;
 use Patchlevel\EventSourcing\Store\Header\StreamNameHeader;
@@ -41,6 +43,24 @@ final class StoreEventEmitterTest extends TestCase
 
         self::assertNotNull($message);
         self::assertSame('other_stream', $message->header(StreamNameHeader::class)->streamName);
+    }
+
+    public function testEmittedEventsAreDecorated(): void
+    {
+        $event = new stdClass();
+
+        $message = Message::create($event)->withHeader(new StreamNameHeader('subscription_foo'));
+        $decoratedMessage = Message::create($event)->withHeader(new StreamNameHeader('decorated'));
+
+        $decorator = $this->createMock(MessageDecorator::class);
+        $decorator->expects($this->once())->method('__invoke')->with($message)->willReturn($decoratedMessage);
+
+        $store = $this->createMock(Store::class);
+        $store->expects($this->once())->method('save')->with($decoratedMessage);
+
+        $emitter = new StoreEventEmitter($store, 'subscription_foo', $decorator);
+
+        $emitter->emit([$event]);
     }
 
     public function testEmitWithoutEventsDoesNotTouchTheStore(): void

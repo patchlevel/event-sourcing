@@ -145,18 +145,6 @@ parameters:
 			path: src/Repository/DefaultRepository.php
 
 		-
-			message: '#^Patchlevel\\EventSourcing\\Repository\\MessageDecorator\\EventTagDecorator should not depend on Patchlevel\\EventSourcing\\Serializer\\AttributeEventTagExtractor$#'
-			identifier: phpat.testRepositoryCanOnlyDependOnAllowedLayers
-			count: 1
-			path: src/Repository/MessageDecorator/EventTagDecorator.php
-
-		-
-			message: '#^Patchlevel\\EventSourcing\\Repository\\MessageDecorator\\EventTagDecorator should not depend on Patchlevel\\EventSourcing\\Serializer\\EventTagExtractor$#'
-			identifier: phpat.testRepositoryCanOnlyDependOnAllowedLayers
-			count: 1
-			path: src/Repository/MessageDecorator/EventTagDecorator.php
-
-		-
 			message: '#^Patchlevel\\EventSourcing\\Repository\\PlayheadMismatch should not depend on Patchlevel\\EventSourcing\\Identifier\\Identifier$#'
 			identifier: phpat.testRepositoryCanOnlyDependOnAllowedLayers
 			count: 1

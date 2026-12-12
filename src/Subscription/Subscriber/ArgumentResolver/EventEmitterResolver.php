@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Subscription\Subscriber\ArgumentResolver;
 
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Metadata\Subscriber\ArgumentMetadata;
 use Patchlevel\EventSourcing\Store\Store;
 use Patchlevel\EventSourcing\Subscription\Subscriber\EventEmitter\EventEmitter;
@@ -14,6 +15,7 @@ final class EventEmitterResolver implements ArgumentResolver
 {
     public function __construct(
         private readonly Store $store,
+        private readonly MessageDecorator|null $messageDecorator = null,
     ) {
     }
 
@@ -36,6 +38,7 @@ final class EventEmitterResolver implements ArgumentResolver
         return new StoreEventEmitter(
             $this->store,
             'subscription_' . $context->subscription->subscriberId(),
+            $this->messageDecorator,
         );
     }
 
