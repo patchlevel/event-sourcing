@@ -3,6 +3,11 @@ searchable: false
 ---
 # Upgrade 4.0
 
+## Dependencies
+
+The library requires `open-telemetry/api` now. The package does nothing until your application installs
+and configures the OpenTelemetry SDK, more about it in the [OpenTelemetry](opentelemetry.md) documentation.
+
 ## PHP
 
 The minimum PHP version is now 8.4.
@@ -769,9 +774,10 @@ If one of your decorators reads them, check with `Message::hasHeader()` first.
 
 ### Reserved header names
 
-The header names `correlation` and `causation` are used by the library now.
-If you have your own headers with one of these names, they collide with the [causation](causation.md).
-Rename your headers and migrate the stored events, or set `causation` to `false` in the container.
+The header names `correlation`, `causation` and `trace` are used by the library now.
+If you have your own headers with one of these names, they collide with the [causation](causation.md)
+or with [OpenTelemetry](opentelemetry.md).
+Rename your headers and migrate the stored events, or set `causation` or `opentelemetry` to `false` in the container.
 
 ### Event ids are assigned before the store
 

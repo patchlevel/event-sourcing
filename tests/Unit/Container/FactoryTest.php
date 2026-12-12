@@ -15,6 +15,8 @@ use Patchlevel\EventSourcing\Attribute\Event;
 use Patchlevel\EventSourcing\Attribute\EventTag;
 use Patchlevel\EventSourcing\Attribute\Handle;
 use Patchlevel\EventSourcing\Attribute\OnFailed;
+use Patchlevel\EventSourcing\Attribute\Processor;
+use Patchlevel\EventSourcing\Attribute\Projector;
 use Patchlevel\EventSourcing\Attribute\RetryStrategy as RetryStrategyName;
 use Patchlevel\EventSourcing\Attribute\Subscribe;
 use Patchlevel\EventSourcing\Attribute\Subscriber;
@@ -49,7 +51,6 @@ use Patchlevel\EventSourcing\Container\InvalidConfiguration;
 use Patchlevel\EventSourcing\Cryptography\DoctrineCipherKeyStore;
 use Patchlevel\EventSourcing\DecisionModel\DecisionFactory;
 use Patchlevel\EventSourcing\DecisionModel\EventAppender;
-use Patchlevel\EventSourcing\DecisionModel\StoreEventAppender;
 use Patchlevel\EventSourcing\EventBus\AttributeListenerProvider;
 use Patchlevel\EventSourcing\EventBus\Consumer;
 use Patchlevel\EventSourcing\EventBus\DefaultConsumer;
@@ -77,6 +78,12 @@ use Patchlevel\EventSourcing\Metadata\Message\MessageHeaderRegistry;
 use Patchlevel\EventSourcing\Metadata\Message\MessageHeaderRegistryFactory;
 use Patchlevel\EventSourcing\Metadata\Subscriber\AttributeSubscriberMetadataFactory;
 use Patchlevel\EventSourcing\Metadata\Subscriber\SubscriberMetadataFactory;
+use Patchlevel\EventSourcing\OpenTelemetry\Header\TraceHeader;
+use Patchlevel\EventSourcing\OpenTelemetry\TracingCommandBus;
+use Patchlevel\EventSourcing\OpenTelemetry\TracingConsumer;
+use Patchlevel\EventSourcing\OpenTelemetry\TracingEventAppender;
+use Patchlevel\EventSourcing\OpenTelemetry\TracingQueryBus;
+use Patchlevel\EventSourcing\OpenTelemetry\TracingRepositoryManager;
 use Patchlevel\EventSourcing\Projection\ProjectionBuilder;
 use Patchlevel\EventSourcing\Projection\StoreProjectionBuilder;
 use Patchlevel\EventSourcing\QueryBus\QueryBus;
@@ -147,6 +154,7 @@ use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileVisited;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\QueryAnsweringProjection;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\QueryProfile;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\SplittingEvent;
+use Patchlevel\EventSourcing\Tests\Unit\OpenTelemetry\RecordingTracerProvider;
 use Patchlevel\Hydrator\Extension\Cryptography\BaseCryptographer;
 use Patchlevel\Hydrator\Extension\Cryptography\Cipher\CipherKeyFactory;
 use Patchlevel\Hydrator\Extension\Cryptography\Cryptographer;
@@ -182,7 +190,7 @@ final class FactoryTest extends TestCase
 
         self::assertInstanceOf(StreamDoctrineDbalStore::class, $container->get(Store::class));
         self::assertInstanceOf(DefaultEventSerializer::class, $container->get(EventSerializer::class));
-        self::assertInstanceOf(DefaultRepositoryManager::class, $container->get(RepositoryManager::class));
+        self::assertInstanceOf(TracingRepositoryManager::class, $container->get(RepositoryManager::class));
         self::assertInstanceOf(AttributeEventMetadataFactory::class, $container->get(EventMetadataFactory::class));
         self::assertInstanceOf(JsonEncoder::class, $container->get(Encoder::class));
         self::assertInstanceOf(AttributeMessageHeaderRegistryFactory::class, $container->get(MessageHeaderRegistryFactory::class));
@@ -204,7 +212,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
         self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
-        self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
+        self::assertInstanceOf(TracingQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(StoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
         self::assertFalse($container->has(Consumer::class));
@@ -238,7 +246,7 @@ final class FactoryTest extends TestCase
 
         self::assertInstanceOf(StreamDoctrineDbalStore::class, $container->get(Store::class));
         self::assertInstanceOf(DefaultEventSerializer::class, $container->get(EventSerializer::class));
-        self::assertInstanceOf(DefaultRepositoryManager::class, $container->get(RepositoryManager::class));
+        self::assertInstanceOf(TracingRepositoryManager::class, $container->get(RepositoryManager::class));
         self::assertInstanceOf(AttributeEventMetadataFactory::class, $container->get(EventMetadataFactory::class));
         self::assertInstanceOf(JsonEncoder::class, $container->get(Encoder::class));
         self::assertInstanceOf(AttributeMessageHeaderRegistryFactory::class, $container->get(MessageHeaderRegistryFactory::class));
@@ -261,7 +269,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
         self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
-        self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
+        self::assertInstanceOf(TracingQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(StoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
         self::assertFalse($container->has(Consumer::class));
@@ -295,7 +303,7 @@ final class FactoryTest extends TestCase
 
         self::assertInstanceOf(StreamDoctrineDbalStore::class, $container->get(Store::class));
         self::assertInstanceOf(DefaultEventSerializer::class, $container->get(EventSerializer::class));
-        self::assertInstanceOf(DefaultRepositoryManager::class, $container->get(RepositoryManager::class));
+        self::assertInstanceOf(TracingRepositoryManager::class, $container->get(RepositoryManager::class));
         self::assertInstanceOf(AttributeEventMetadataFactory::class, $container->get(EventMetadataFactory::class));
         self::assertInstanceOf(JsonEncoder::class, $container->get(Encoder::class));
         self::assertInstanceOf(AttributeMessageHeaderRegistryFactory::class, $container->get(MessageHeaderRegistryFactory::class));
@@ -317,7 +325,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
         self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
-        self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
+        self::assertInstanceOf(TracingQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(GapResolverStoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
         self::assertFalse($container->has(Consumer::class));
@@ -371,7 +379,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
         self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
-        self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
+        self::assertInstanceOf(TracingQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(GapResolverStoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
         self::assertFalse($container->has(Consumer::class));
@@ -427,7 +435,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
         self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
-        self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
+        self::assertInstanceOf(TracingQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(GapResolverStoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
         self::assertFalse($container->has(Consumer::class));
@@ -463,7 +471,7 @@ final class FactoryTest extends TestCase
 
         self::assertInstanceOf(StreamDoctrineDbalStore::class, $container->get(Store::class));
         self::assertInstanceOf(DefaultEventSerializer::class, $container->get(EventSerializer::class));
-        self::assertInstanceOf(DefaultRepositoryManager::class, $container->get(RepositoryManager::class));
+        self::assertInstanceOf(TracingRepositoryManager::class, $container->get(RepositoryManager::class));
         self::assertInstanceOf(AttributeEventMetadataFactory::class, $container->get(EventMetadataFactory::class));
         self::assertInstanceOf(JsonEncoder::class, $container->get(Encoder::class));
         self::assertInstanceOf(AttributeMessageHeaderRegistryFactory::class, $container->get(MessageHeaderRegistryFactory::class));
@@ -485,7 +493,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
         self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
-        self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
+        self::assertInstanceOf(TracingQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(GapResolverStoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertInstanceOf(AttributeListenerProvider::class, $container->get(ListenerProvider::class));
         self::assertInstanceOf(CausationConsumer::class, $container->get(Consumer::class));
@@ -519,7 +527,7 @@ final class FactoryTest extends TestCase
 
         self::assertInstanceOf(StreamDoctrineDbalStore::class, $container->get(Store::class));
         self::assertInstanceOf(DefaultEventSerializer::class, $container->get(EventSerializer::class));
-        self::assertInstanceOf(DefaultRepositoryManager::class, $container->get(RepositoryManager::class));
+        self::assertInstanceOf(TracingRepositoryManager::class, $container->get(RepositoryManager::class));
         self::assertInstanceOf(AttributeEventMetadataFactory::class, $container->get(EventMetadataFactory::class));
         self::assertInstanceOf(JsonEncoder::class, $container->get(Encoder::class));
         self::assertInstanceOf(AttributeMessageHeaderRegistryFactory::class, $container->get(MessageHeaderRegistryFactory::class));
@@ -541,7 +549,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
         self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
-        self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
+        self::assertInstanceOf(TracingQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(GapResolverStoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
         self::assertFalse($container->has(Consumer::class));
@@ -574,7 +582,7 @@ final class FactoryTest extends TestCase
 
         self::assertInstanceOf(StreamDoctrineDbalStore::class, $container->get(Store::class));
         self::assertInstanceOf(DefaultEventSerializer::class, $container->get(EventSerializer::class));
-        self::assertInstanceOf(DefaultRepositoryManager::class, $container->get(RepositoryManager::class));
+        self::assertInstanceOf(TracingRepositoryManager::class, $container->get(RepositoryManager::class));
         self::assertInstanceOf(AttributeEventMetadataFactory::class, $container->get(EventMetadataFactory::class));
         self::assertInstanceOf(JsonEncoder::class, $container->get(Encoder::class));
         self::assertInstanceOf(AttributeMessageHeaderRegistryFactory::class, $container->get(MessageHeaderRegistryFactory::class));
@@ -596,7 +604,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
         self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
-        self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
+        self::assertInstanceOf(TracingQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(GapResolverStoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
         self::assertFalse($container->has(Consumer::class));
@@ -967,7 +975,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(TaggableDoctrineDbalStore::class, $container->get(Store::class));
         self::assertTrue($container->has(DecisionFactory::class));
         $container->get(DecisionFactory::class);
-        self::assertInstanceOf(StoreEventAppender::class, $container->get(EventAppender::class));
+        self::assertInstanceOf(TracingEventAppender::class, $container->get(EventAppender::class));
         self::assertInstanceOf(AttributeEventTagExtractor::class, $container->get(EventTagExtractor::class));
     }
 
@@ -1042,7 +1050,7 @@ final class FactoryTest extends TestCase
 
         self::assertTrue($container->has(DecisionFactory::class));
         $container->get(DecisionFactory::class);
-        self::assertInstanceOf(StoreEventAppender::class, $container->get(EventAppender::class));
+        self::assertInstanceOf(TracingEventAppender::class, $container->get(EventAppender::class));
     }
 
     public function testStoreMigrationIntoTaggableStoreIsPartOfSchema(): void
@@ -1284,6 +1292,7 @@ final class FactoryTest extends TestCase
             'store' => ['type' => 'in_memory'],
             'dcb' => true,
             'causation' => false,
+            'opentelemetry' => false,
             'message_decorators' => [$decorator],
         ];
         $container = Factory::create($configuration);
@@ -1325,6 +1334,7 @@ final class FactoryTest extends TestCase
                 'event_emitter' => true,
             ],
             'causation' => false,
+            'opentelemetry' => false,
             'message_decorators' => [$decorator],
         ];
         $container = Factory::create($configuration);
@@ -1725,6 +1735,7 @@ final class FactoryTest extends TestCase
             'event_bus' => true,
             'subscription' => ['subscribers' => [$subscriber], 'store' => ['type' => 'in_memory']],
             'causation' => false,
+            'opentelemetry' => false,
         ];
         $container = Factory::create($configuration);
 
@@ -1797,5 +1808,377 @@ final class FactoryTest extends TestCase
         self::assertTrue($message->hasHeader(EventIdHeader::class));
         self::assertSame($tags, $message->header(TagsHeader::class));
         self::assertCount(2, $message->headers());
+    }
+
+    public function testCommandsAreTraced(): void
+    {
+        $handler = new class () {
+            public int $called = 0;
+
+            #[Handle]
+            public function handle(CreateProfile $command): void
+            {
+                $this->called++;
+
+                if ($this->called === 1) {
+                    throw new AggregateOutdated(Profile::class, $command->id);
+                }
+            }
+        };
+
+        $provider = new RecordingTracerProvider();
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'command_bus' => ['handlers' => [$handler]],
+            'opentelemetry' => ['tracer_provider' => 'app.tracer_provider'],
+            'services' => ['app.tracer_provider' => $provider],
+        ];
+        $container = Factory::create($configuration);
+
+        $scope = $container->get(CausationContext::class)->enter(Cause::external('k', 'request'));
+        $container->get(CommandBus::class)->dispatch(new CreateProfile(ProfileId::fromString('1'), 'John'));
+        $scope->close();
+
+        self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
+        self::assertSame(2, $handler->called);
+        self::assertCount(1, $provider->spans);
+        self::assertSame('command CreateProfile', $provider->spans[0]->name);
+        self::assertSame('k', $provider->spans[0]->attributes['patchlevel.correlation_id']);
+        self::assertArrayHasKey('patchlevel.message.id', $provider->spans[0]->attributes);
+    }
+
+    public function testCommandsAreTracedWithoutCausation(): void
+    {
+        $handler = new class () {
+            #[Handle]
+            public function handle(CreateProfile $command): void
+            {
+            }
+        };
+
+        $provider = new RecordingTracerProvider();
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'command_bus' => ['handlers' => [$handler]],
+            'causation' => false,
+            'opentelemetry' => ['tracer_provider' => 'app.tracer_provider'],
+            'services' => ['app.tracer_provider' => $provider],
+        ];
+        $container = Factory::create($configuration);
+
+        $container->get(CommandBus::class)->dispatch(new CreateProfile(ProfileId::fromString('1'), 'John'));
+
+        self::assertInstanceOf(TracingCommandBus::class, $container->get(CommandBus::class));
+        self::assertInstanceOf(ChainContextPropagator::class, $container->get(ContextPropagator::class));
+        self::assertCount(1, $provider->spans);
+        self::assertSame(['patchlevel.command.class' => CreateProfile::class], $provider->spans[0]->attributes);
+    }
+
+    public function testTheActiveTraceIsAddedToTheEvents(): void
+    {
+        $provider = new RecordingTracerProvider();
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+        ];
+        $container = Factory::create($configuration);
+
+        $scope = $provider->getTracer('test')->spanBuilder('request')->startSpan()->activate();
+
+        try {
+            $message = $container->get(MessageDecorator::class)(
+                Message::create(new ProfileVisited(ProfileId::fromString('1'))),
+            );
+        } finally {
+            $scope->detach();
+        }
+
+        self::assertEquals(
+            new TraceHeader('00-00000000000000000000000000000001-0000000000000001-01'),
+            $message->header(TraceHeader::class),
+        );
+    }
+
+    public function testSubscribersAreTracedByTheConfiguredTraceParent(): void
+    {
+        $processor = new #[Processor('mailer')]
+        class () {
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(): void
+            {
+            }
+        };
+
+        $projector = new #[Projector('profile')]
+        class () {
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(): void
+            {
+            }
+        };
+
+        $silent = new #[Subscriber('silent', RunMode::FromBeginning, 'audit')]
+        class () {
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(): void
+            {
+            }
+        };
+
+        $linked = new #[Subscriber('linked', RunMode::FromBeginning, 'audit')]
+        class () {
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(): void
+            {
+            }
+        };
+
+        $provider = new RecordingTracerProvider();
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'subscription' => [
+                'subscribers' => [$processor, $projector, $silent, $linked],
+                'store' => ['type' => 'in_memory'],
+            ],
+            'opentelemetry' => [
+                'tracer_provider' => 'app.tracer_provider',
+                'trace_parent' => [
+                    'default' => 'child',
+                    'groups' => ['audit' => 'none', 'processor' => 'link', 'projector' => 'child'],
+                    'subscribers' => ['linked' => 'link', 'mailer' => 'child'],
+                ],
+            ],
+            'services' => ['app.tracer_provider' => $provider],
+        ];
+        $container = Factory::create($configuration);
+
+        $engine = $container->get(SubscriptionEngine::class);
+        $engine->execute(new Setup());
+        $engine->execute(new Boot());
+
+        $container->get(Store::class)->save(
+            Message::create(new ProfileVisited(ProfileId::fromString('1')))
+                ->withHeader(new StreamNameHeader('profile-1'))
+                ->withHeader(new TraceHeader('00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01')),
+        );
+
+        $engine->execute(new Run());
+
+        $spans = [];
+
+        foreach ($provider->spans as $span) {
+            $spans[$span->name] = [$span->parent?->getSpanId(), count($span->links)];
+        }
+
+        self::assertSame(
+            [
+                'mailer process ProfileVisited' => ['b7ad6b7169203331', 0],
+                'profile process ProfileVisited' => ['b7ad6b7169203331', 0],
+                'linked process ProfileVisited' => [null, 1],
+            ],
+            $spans,
+        );
+    }
+
+    public function testTheListenersOfTheEventBusAreTraced(): void
+    {
+        $listener = new class () {
+            public CausationContext|null $context = null;
+            public Cause|null $cause = null;
+
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(Message $message): void
+            {
+                $this->cause = $this->context?->current();
+            }
+        };
+
+        $provider = new RecordingTracerProvider();
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'event_bus' => ['listeners' => [$listener]],
+            'opentelemetry' => ['tracer_provider' => 'app.tracer_provider'],
+            'services' => ['app.tracer_provider' => $provider],
+        ];
+        $container = Factory::create($configuration);
+        $listener->context = $container->get(CausationContext::class);
+
+        $container->get(EventBus::class)->dispatch(
+            Message::create(new ProfileVisited(ProfileId::fromString('1')))->withHeader(new EventIdHeader('e1')),
+        );
+
+        self::assertInstanceOf(CausationConsumer::class, $container->get(Consumer::class));
+        self::assertSame('e1', $listener->cause?->id);
+        self::assertCount(1, $provider->spans);
+        self::assertSame('event_bus consume ProfileVisited', $provider->spans[0]->name);
+    }
+
+    public function testOpenTelemetryCanBeDisabled(): void
+    {
+        $handler = new class () {
+            #[Handle]
+            public function handle(CreateProfile $command): void
+            {
+            }
+        };
+
+        $subscriber = new #[Processor('mailer')]
+        class () {
+            public int $called = 0;
+
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(): void
+            {
+                $this->called++;
+            }
+        };
+
+        $provider = new RecordingTracerProvider();
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'command_bus' => ['handlers' => [$handler]],
+            'event_bus' => true,
+            'subscription' => ['subscribers' => [$subscriber], 'store' => ['type' => 'in_memory']],
+            'opentelemetry' => ['enabled' => false, 'tracer_provider' => 'app.tracer_provider'],
+            'services' => ['app.tracer_provider' => $provider],
+        ];
+        $container = Factory::create($configuration);
+
+        $scope = $provider->getTracer('test')->spanBuilder('request')->startSpan()->activate();
+
+        try {
+            $message = $container->get(MessageDecorator::class)(
+                Message::create(new ProfileVisited(ProfileId::fromString('1'))),
+            );
+
+            $container->get(CommandBus::class)->dispatch(new CreateProfile(ProfileId::fromString('1'), 'John'));
+            $container->get(EventBus::class)->dispatch($message);
+
+            $engine = $container->get(SubscriptionEngine::class);
+            $engine->execute(new Setup());
+            $engine->execute(new Boot());
+
+            $container->get(Store::class)->save($message->withHeader(new StreamNameHeader('profile-1')));
+            $engine->execute(new Run());
+        } finally {
+            $scope->detach();
+        }
+
+        self::assertFalse($message->hasHeader(TraceHeader::class));
+        self::assertTrue($message->hasHeader(EventIdHeader::class));
+        self::assertSame(1, $subscriber->called);
+        self::assertCount(1, $provider->spans);
+        self::assertFalse($container->has(TracingCommandBus::class));
+        self::assertFalse($container->has(TracingConsumer::class));
+        self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
+        self::assertInstanceOf(DefaultRepositoryManager::class, $container->get(RepositoryManager::class));
+    }
+
+    public function testQueriesAreTraced(): void
+    {
+        $handler = new class () {
+            #[Answer]
+            public function answer(QueryProfile $query): string
+            {
+                return 'found';
+            }
+        };
+
+        $provider = new RecordingTracerProvider();
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'query_bus' => ['handlers' => [$handler]],
+            'opentelemetry' => ['tracer_provider' => 'app.tracer_provider'],
+            'services' => ['app.tracer_provider' => $provider],
+        ];
+        $container = Factory::create($configuration);
+
+        $result = $container->get(QueryBus::class)->dispatch(new QueryProfile(ProfileId::fromString('1')));
+
+        self::assertSame('found', $result);
+        self::assertCount(1, $provider->spans);
+        self::assertSame('query QueryProfile', $provider->spans[0]->name);
+    }
+
+    public function testAggregatesAreTracedInsideOfTheSyncSubscriptions(): void
+    {
+        $subscriber = new #[Processor('mailer')]
+        class () {
+            #[Subscribe(ProfileCreated::class)]
+            public function onProfileCreated(): void
+            {
+            }
+        };
+
+        $provider = new RecordingTracerProvider();
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'aggregates' => [__DIR__ . '/../Fixture'],
+            'subscription' => [
+                'subscribers' => [$subscriber],
+                'store' => ['type' => 'in_memory'],
+                'sync' => true,
+            ],
+            'opentelemetry' => ['tracer_provider' => 'app.tracer_provider'],
+            'services' => ['app.tracer_provider' => $provider],
+        ];
+        $container = Factory::create($configuration);
+
+        $engine = $container->get(SubscriptionEngine::class);
+        $engine->execute(new Setup());
+        $engine->execute(new Boot());
+
+        $repository = $container->get(RepositoryManager::class)->get(Profile::class);
+        $repository->save(Profile::createProfile(ProfileId::fromString('1'), Email::fromString('hallo@patchlevel.de')));
+        $repository->load(ProfileId::fromString('1'));
+
+        self::assertInstanceOf(
+            RunSubscriptionEngineRepositoryManager::class,
+            $container->get(RepositoryManager::class),
+        );
+        self::assertCount(3, $provider->spans);
+        self::assertSame('aggregate profile save', $provider->spans[0]->name);
+        self::assertTrue($provider->spans[0]->ended);
+        self::assertSame('1', $provider->spans[0]->attributes['patchlevel.aggregate.id']);
+        // the subscriber runs after the save, its parent comes from the event
+        self::assertSame('mailer process ProfileCreated', $provider->spans[1]->name);
+        self::assertSame($provider->spans[0]->getContext()->getSpanId(), $provider->spans[1]->parent?->getSpanId());
+        self::assertSame('aggregate profile load', $provider->spans[2]->name);
+    }
+
+    public function testTheAppendOfADecisionIsTraced(): void
+    {
+        $provider = new RecordingTracerProvider();
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'dcb' => true,
+            'opentelemetry' => ['tracer_provider' => 'app.tracer_provider'],
+            'services' => ['app.tracer_provider' => $provider],
+        ];
+        $container = Factory::create($configuration);
+
+        $container->get(EventAppender::class)->append([new ProfileVisited(ProfileId::fromString('1'))]);
+
+        $messages = $container->get(Store::class)->load()->toList();
+
+        self::assertCount(1, $provider->spans);
+        self::assertSame('decision append', $provider->spans[0]->name);
+        self::assertCount(1, $messages);
+        self::assertEquals(
+            new TraceHeader('00-00000000000000000000000000000001-0000000000000001-01'),
+            $messages[0]->header(TraceHeader::class),
+        );
     }
 }

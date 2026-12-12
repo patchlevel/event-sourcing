@@ -96,6 +96,15 @@ final class ConfigurationTest extends TestCase
                 'message_decorators' => [],
                 'causation' => ['enabled' => true],
                 'context_propagators' => [],
+                'opentelemetry' => [
+                    'enabled' => true,
+                    'tracer_provider' => null,
+                    'trace_parent' => [
+                        'default' => 'link',
+                        'groups' => ['processor' => 'child'],
+                        'subscribers' => [],
+                    ],
+                ],
                 'services' => [],
                 'parameters' => [],
             ],

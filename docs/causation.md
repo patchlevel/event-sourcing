@@ -312,6 +312,7 @@ $messageDecorator = new ContextDecorator($contextPropagator);
 ```
 ## Learn more
 
+* [How to trace a flow with OpenTelemetry](opentelemetry.md)
 * [How to decorate messages](message-decorator.md)
 * [How to dispatch commands](command-bus.md)
 * [How to wrap subscribers with a middleware](subscription.md#subscriber-middleware)
