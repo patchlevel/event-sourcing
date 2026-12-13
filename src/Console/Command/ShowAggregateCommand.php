@@ -124,10 +124,8 @@ final class ShowAggregateCommand extends Command
 
         if ($id !== null) {
             $console->error(sprintf('aggregate "%s" => "%s" not found', $aggregate, $id));
-        } elseif ($streamName !== null) {
-            $console->error(sprintf('aggregate for stream "%s" not found', $streamName));
         } else {
-            $console->error('aggregate not found');
+            $console->error(sprintf('aggregate for stream "%s" not found', $streamName));
         }
 
         return 1;
