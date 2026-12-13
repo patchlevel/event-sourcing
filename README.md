@@ -55,9 +55,9 @@ But we can only really support the databases if we can also automatically ensure
 
 | Database   | Version                         |
 |------------|---------------------------------|
-| PostgreSQL | 14.20, 15.15, 16.11, 17.7, 18.1 |
-| MariaDB    | 10.6, 10.11, 11.4, 11.8, 12.1   |
-| MySQL      | 8.0, 8.4, 9.5                   |
+| PostgreSQL | 15.20, 16.16, 17.12, 18.7, 19.0 |
+| MariaDB    | 10.11, 11.4, 11.8, 12.3, 13.1   |
+| MySQL      | 8.4, 9.7, 26.10                 |
 | SQLite     | 3.x                             |
 
 ## Sponsors

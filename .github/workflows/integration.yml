@@ -41,11 +41,11 @@ jobs:
                 operating-system:
                   - "ubuntu-latest"
                 postgres-version:
-                  - "14.20"
-                  - "15.15"
-                  - "16.11"
-                  - "17.7"
-                  - "18.1"
+                  - "15.20"
+                  - "16.16"
+                  - "17.12"
+                  - "18.7"
+                  - "19.0"
 
         env:
             DB_URL: 'pdo-pgsql://postgres:postgres@localhost:5432/eventstore?charset=utf8'
@@ -95,11 +95,11 @@ jobs:
           operating-system:
             - "ubuntu-latest"
           mariadb-version:
-            - "10.6"
             - "10.11"
             - "11.4"
             - "11.8"
-            - "12.1"
+            - "12.3"
+            - "13.1"
 
       env:
         DB_URL: 'pdo-mysql://root@127.0.0.1:3306/eventstore?charset=utf8'
@@ -150,9 +150,9 @@ jobs:
           operating-system:
             - "ubuntu-latest"
           mysql-version:
-            - "8.0"
             - "8.4"
-            - "9.5"
+            - "9.7"
+            - "26.10"
 
       env:
         DB_URL: 'pdo-mysql://root@127.0.0.1:3306/eventstore?charset=utf8'
