@@ -10,6 +10,8 @@ use Patchlevel\EventSourcing\Aggregate\AggregateHeader;
 use Patchlevel\EventSourcing\Console\Command\ShowAggregateCommand;
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Message\Serializer\HeadersSerializer;
+use Patchlevel\EventSourcing\Metadata\AggregateRoot\AggregateRootMetadata;
+use Patchlevel\EventSourcing\Metadata\AggregateRoot\AggregateRootMetadataFactory;
 use Patchlevel\EventSourcing\Metadata\AggregateRoot\AggregateRootRegistry;
 use Patchlevel\EventSourcing\Serializer\Encoder\Encoder;
 use Patchlevel\EventSourcing\Serializer\EventSerializer;
@@ -18,7 +20,9 @@ use Patchlevel\EventSourcing\Store\ArrayStream;
 use Patchlevel\EventSourcing\Store\Criteria\AggregateIdCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\AggregateNameCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\Criteria;
+use Patchlevel\EventSourcing\Store\Criteria\StreamCriterion;
 use Patchlevel\EventSourcing\Store\Store;
+use Patchlevel\EventSourcing\Store\StreamStore;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Profile;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileId;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileVisited;
@@ -200,6 +204,49 @@ JSON,
         $content = $output->fetch();
 
         self::assertStringContainsString('[ERROR] aggregate "profile" => "test" not found', $content);
+    }
+
+    public function testStreamNotFound(): void
+    {
+        $store = $this->createMock(StreamStore::class);
+        $store->expects($this->once())->method('load')->with(new Criteria(
+            new StreamCriterion('profile'),
+        ))->willReturn(new ArrayStream());
+
+        $metadataFactory = $this->createMock(AggregateRootMetadataFactory::class);
+        $metadataFactory->expects($this->once())->method('metadata')->with(Profile::class)->willReturn(
+            new AggregateRootMetadata(
+                Profile::class,
+                'profile',
+                'id',
+                [],
+                [],
+                false,
+                null,
+                [],
+                'profile',
+            ),
+        );
+
+        $command = new ShowAggregateCommand(
+            $store,
+            $this->createMock(EventSerializer::class),
+            $this->createMock(HeadersSerializer::class),
+            new AggregateRootRegistry(['profile' => Profile::class]),
+            $metadataFactory,
+        );
+
+        $input = new ArrayInput(['aggregate' => 'profile']);
+
+        $output = new BufferedOutput();
+
+        $exitCode = $command->run($input, $output);
+
+        self::assertSame(1, $exitCode);
+
+        $content = $output->fetch();
+
+        self::assertStringContainsString('[ERROR] aggregate for stream "profile" not found', $content);
     }
 
     public function testInteractiveMissingAggregateShouldRaiseException(): void

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Store\Criteria;
 
+use function array_values;
+
 final class StreamCriterion
 {
     /** @var list<string> */
@@ -12,7 +14,7 @@ final class StreamCriterion
     public function __construct(
         string ...$streamName,
     ) {
-        $this->streamName = $streamName;
+        $this->streamName = array_values($streamName);
     }
 
     public static function startWith(string $streamName): self
