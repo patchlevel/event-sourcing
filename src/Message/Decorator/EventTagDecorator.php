@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Patchlevel\EventSourcing\Repository\MessageDecorator;
+namespace Patchlevel\EventSourcing\Message\Decorator;
 
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Serializer\AttributeEventTagExtractor;

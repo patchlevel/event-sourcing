@@ -61,6 +61,9 @@ use Patchlevel\EventSourcing\EventBus\DefaultEventBus;
 use Patchlevel\EventSourcing\EventBus\EventBus;
 use Patchlevel\EventSourcing\EventBus\ListenerProvider;
 use Patchlevel\EventSourcing\EventBus\Psr14EventBus;
+use Patchlevel\EventSourcing\Message\Decorator\ChainMessageDecorator;
+use Patchlevel\EventSourcing\Message\Decorator\EventTagDecorator;
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Serializer\DefaultHeadersSerializer;
 use Patchlevel\EventSourcing\Message\Serializer\HeadersSerializer;
 use Patchlevel\EventSourcing\Message\Translator\Translator;
@@ -85,9 +88,6 @@ use Patchlevel\EventSourcing\QueryBus\QueryBus;
 use Patchlevel\EventSourcing\QueryBus\ServiceHandlerProvider as QueryServiceHandlerProvider;
 use Patchlevel\EventSourcing\QueryBus\SyncQueryBus;
 use Patchlevel\EventSourcing\Repository\DefaultRepositoryManager;
-use Patchlevel\EventSourcing\Repository\MessageDecorator\ChainMessageDecorator;
-use Patchlevel\EventSourcing\Repository\MessageDecorator\EventTagDecorator;
-use Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator;
 use Patchlevel\EventSourcing\Repository\MessageDecorator\SplitStreamDecorator;
 use Patchlevel\EventSourcing\Repository\RepositoryManager;
 use Patchlevel\EventSourcing\Schema\ChainDoctrineSchemaConfigurator;
@@ -571,6 +571,23 @@ final class Factory
         $container->alias(MessageDecorator::class, ChainMessageDecorator::class);
     }
 
+    /**
+     * The decorators for the write paths besides the repository. The built-in decorators are left out there: a
+     * stream is only split by a repository, and the events of a decision are tagged by the appender.
+     *
+     * @param NormalizedConfig $config
+     */
+    private static function customMessageDecorator(array $config, Container $container): MessageDecorator|null
+    {
+        if ($config['message_decorators'] === []) {
+            return null;
+        }
+
+        return new ChainMessageDecorator(
+            self::resolveServices($container, $config['message_decorators'], MessageDecorator::class),
+        );
+    }
+
     /** @param NormalizedConfig $config */
     private static function configureCommandBus(array $config, Container $container): void
     {
@@ -824,6 +841,7 @@ final class Factory
                 self::resolveService($container, Store::class, AppendStore::class),
                 $container->get(EventTagExtractor::class),
                 $defaultStreamName,
+                self::customMessageDecorator($config, $container),
             ),
         );
         $container->alias(EventAppender::class, StoreEventAppender::class);
@@ -1232,7 +1250,12 @@ final class Factory
                 [
                     $container->get(LookupResolver::class),
                     ...$eventEmitter ?
-                [new EventEmitterResolver($container->get(Store::class))] :
+                    [
+                        new EventEmitterResolver(
+                            $container->get(Store::class),
+                            self::customMessageDecorator($config, $container),
+                        ),
+                    ] :
                 [],
                     ...self::resolveServices($container, $subscription['argument_resolvers'], ArgumentResolver::class),
                 ],

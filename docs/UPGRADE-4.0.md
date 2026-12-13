@@ -721,6 +721,52 @@ and replaced with the following headers:
 It was only needed to migrate from the removed `DoctrineDbalStore` to the `StreamDoctrineDbalStore`,
 so do this migration while you are still on 3.x.
 
+### MessageDecorator
+
+The message decorators are no longer bound to the repository.
+The following classes have been moved, update your imports:
+
+* `Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator` to `Patchlevel\EventSourcing\Message\Decorator\MessageDecorator`
+* `Patchlevel\EventSourcing\Repository\MessageDecorator\ChainMessageDecorator` to `Patchlevel\EventSourcing\Message\Decorator\ChainMessageDecorator`
+* `Patchlevel\EventSourcing\Repository\MessageDecorator\EventTagDecorator` to `Patchlevel\EventSourcing\Message\Decorator\EventTagDecorator`
+
+The `SplitStreamDecorator` stays in `Patchlevel\EventSourcing\Repository\MessageDecorator`, only a repository splits a stream.
+
+before:
+
+```php
+use Patchlevel\EventSourcing\Message\Message;
+use Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator;
+
+final class OnSystemRecordedDecorator implements MessageDecorator
+{
+    public function __invoke(Message $message): Message
+    {
+        return $message->withHeader(new SystemHeader('system'));
+    }
+}
+```
+after:
+
+```php
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
+use Patchlevel\EventSourcing\Message\Message;
+
+final class OnSystemRecordedDecorator implements MessageDecorator
+{
+    public function __invoke(Message $message): Message
+    {
+        return $message->withHeader(new SystemHeader('system'));
+    }
+}
+```
+### Message decorators on all write paths
+
+The `message_decorators` of the container are now also called for the events of a
+[decision](dynamic-consistency-boundary.md) and for the events emitted by subscribers, not only for the events of aggregates.
+There the message has no `PlayheadHeader` and no `RecordedOnHeader` yet.
+If one of your decorators reads them, check with `Message::hasHeader()` first.
+
 ## Hydrator
 
 `patchlevel/hydrator` has been updated to version 2.0.

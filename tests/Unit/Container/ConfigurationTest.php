@@ -197,7 +197,7 @@ final class ConfigurationTest extends TestCase
 
         yield 'invalid service' => [
             ['connection' => ['url' => 'sqlite3:///:memory:'], 'message_decorators' => [new stdClass()]],
-            'Invalid type for path "event_sourcing.message_decorators.0". Expected "Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator" or "string", but got "stdClass".',
+            'Invalid type for path "event_sourcing.message_decorators.0". Expected "Patchlevel\EventSourcing\Message\Decorator\MessageDecorator" or "string", but got "stdClass".',
         ];
 
         yield 'invalid list' => [

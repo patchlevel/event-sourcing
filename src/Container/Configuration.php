@@ -6,10 +6,10 @@ namespace Patchlevel\EventSourcing\Container;
 
 use Closure;
 use Patchlevel\EventSourcing\CommandBus\HandlerProvider as CommandBusHandlerProvider;
+use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Translator\Translator;
 use Patchlevel\EventSourcing\QueryBus\HandlerProvider as QueryBusHandlerProvider;
 use Patchlevel\EventSourcing\Repository\AggregateOutdated;
-use Patchlevel\EventSourcing\Repository\MessageDecorator\MessageDecorator;
 use Patchlevel\EventSourcing\Snapshot\Adapter\SnapshotAdapter;
 use Patchlevel\EventSourcing\Store\AppendConditionNotMet;
 use Patchlevel\EventSourcing\Subscription\Cleanup\CleanupTaskHandler;
