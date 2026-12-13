@@ -129,6 +129,7 @@ use Patchlevel\EventSourcing\Subscription\Engine\GapResolverStoreMessageLoader;
 use Patchlevel\EventSourcing\Subscription\Engine\Listener\RemoveSubscriptionStreamListener;
 use Patchlevel\EventSourcing\Subscription\Engine\MessageLoader;
 use Patchlevel\EventSourcing\Subscription\Engine\StoreMessageLoader;
+use Patchlevel\EventSourcing\Subscription\Engine\SubscriberMiddleware;
 use Patchlevel\EventSourcing\Subscription\Engine\SubscriptionEngine;
 use Patchlevel\EventSourcing\Subscription\Engine\ThrowOnErrorSubscriptionEngine;
 use Patchlevel\EventSourcing\Subscription\Repository\RunSubscriptionEngineRepositoryManager;
@@ -1259,6 +1260,7 @@ final class Factory
                 [],
                     ...self::resolveServices($container, $subscription['argument_resolvers'], ArgumentResolver::class),
                 ],
+                self::resolveServices($container, $subscription['middlewares'], SubscriberMiddleware::class),
             ),
         );
         $container->alias(SubscriptionEngine::class, DefaultSubscriptionEngine::class);
