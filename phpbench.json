@@ -9,6 +9,7 @@
         "benchmark"
       ],
       "cols": [
+        "benchmark",
         "subject",
         "set",
         "revs",
