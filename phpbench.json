@@ -11,7 +11,6 @@
       "cols": [
         "benchmark",
         "subject",
-        "set",
         "revs",
         "its",
         "memory",
@@ -20,6 +19,7 @@
         "diff"
       ],
       "expressions": {
+        "subject": "if(first(variant_name) = '', first(subject_name), first(subject_name) ~ ' (' ~ first(variant_name) ~ ')')",
         "memory": "if(first(has_baseline), (first(result_mem_peak) as memory) ~ ' ' ~ percent_diff(first(baseline_mem_peak), first(result_mem_peak)), first(result_mem_peak) as memory)",
         "base": "if(first(has_baseline), mode(baseline_time_avg) as time ~ ' (' ~ rstdev(baseline_time_avg) ~ ')', '')",
         "current": "mode(result_time_avg) as time ~ ' (' ~ rstdev(result_time_avg) ~ ')'",
