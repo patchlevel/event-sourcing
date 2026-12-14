@@ -375,4 +375,55 @@ final class LookupTest extends TestCase
 
         $lookup->fetchLast();
     }
+
+    public function testLookupIsImmutable(): void
+    {
+        $expectedResult = new Stream([]);
+
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->once())
+            ->method('load')
+            ->with(new Criteria(new ToIndexCriterion(1)), null, null, false)
+            ->willReturn($expectedResult);
+
+        $event = new class () {
+        };
+
+        $message = (new Message($event))
+            ->withHeader(new IndexHeader(1))
+            ->withHeader(new StreamNameHeader('profile-1'));
+
+        $lookup = new Lookup($store, $message);
+
+        self::assertNotSame($lookup, $lookup->events('foo'));
+        self::assertNotSame($lookup, $lookup->stream('bar'));
+        self::assertNotSame($lookup, $lookup->currentStream());
+        self::assertNotSame($lookup, $lookup->backwards());
+        self::assertNotSame($lookup, $lookup->forward());
+
+        self::assertSame($expectedResult, $lookup->fetchAll());
+    }
+
+    public function testForwardDoesNotChangeBackwardsLookup(): void
+    {
+        $expectedResult = new Stream([]);
+
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->once())
+            ->method('load')
+            ->with(new Criteria(new ToIndexCriterion(1)), null, null, true)
+            ->willReturn($expectedResult);
+
+        $event = new class () {
+        };
+
+        $message = (new Message($event))->withHeader(new IndexHeader(1));
+
+        $lookup = (new Lookup($store, $message))->backwards();
+        $lookup->forward();
+
+        self::assertSame($expectedResult, $lookup->fetchAll());
+    }
 }

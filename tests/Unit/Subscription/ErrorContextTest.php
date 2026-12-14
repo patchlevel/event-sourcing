@@ -9,9 +9,11 @@ use Patchlevel\EventSourcing\Subscription\ThrowableToErrorContextTransformer;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
+use function array_fill;
 use function count;
 use function fclose;
 use function fopen;
+use function str_repeat;
 
 final class ErrorContextTest extends TestCase
 {
@@ -71,6 +73,104 @@ final class ErrorContextTest extends TestCase
             ],
             ['object', 'Closure'],
         ], $firstTrace['args'] ?? null);
+    }
+
+    public function testStringWithMaxLengthIsNotTruncated(): void
+    {
+        $create = static fn (string ...$args): RuntimeException => new RuntimeException('test');
+
+        $result = ThrowableToErrorContextTransformer::transform(
+            $create(str_repeat('a', 1000), str_repeat('ä', 1000)),
+        );
+
+        self::assertSame(
+            [
+                ['string', str_repeat('a', 1000)],
+                ['string', str_repeat('ä', 1000)],
+            ],
+            $result[0]['trace'][0]['args'] ?? null,
+        );
+    }
+
+    public function testTooLongStringIsTruncated(): void
+    {
+        $create = static fn (string ...$args): RuntimeException => new RuntimeException('test');
+
+        $result = ThrowableToErrorContextTransformer::transform(
+            $create('b' . str_repeat('a', 1000), 'ö' . str_repeat('ä', 1000)),
+        );
+
+        self::assertSame(
+            [
+                ['string', '*TOO LONG STRING TRUNCATED* b' . str_repeat('a', 999) . '...'],
+                ['string', '*TOO LONG STRING TRUNCATED* ö' . str_repeat('ä', 999) . '...'],
+            ],
+            $result[0]['trace'][0]['args'] ?? null,
+        );
+    }
+
+    public function testDeepNestedArrayIsCutOff(): void
+    {
+        $create = static fn (mixed ...$args): RuntimeException => new RuntimeException('test');
+
+        $argument = ['deep'];
+        $expected = ['array', '*DEEP NESTED ARRAY*'];
+
+        for ($i = 0; $i < 11; $i++) {
+            $argument = [$argument];
+            $expected = ['array', [$expected]];
+        }
+
+        $result = ThrowableToErrorContextTransformer::transform($create($argument));
+
+        self::assertSame([$expected], $result[0]['trace'][0]['args'] ?? null);
+    }
+
+    public function testMaxEntriesAreNotSkipped(): void
+    {
+        $create = static fn (int ...$args): RuntimeException => new RuntimeException('test');
+
+        $result = ThrowableToErrorContextTransformer::transform($create(...array_fill(0, 10_000, 1)));
+
+        self::assertSame(array_fill(0, 10_000, ['integer', 1]), $result[0]['trace'][0]['args'] ?? null);
+    }
+
+    public function testTooManyEntriesAreSkipped(): void
+    {
+        $create = static fn (int ...$args): RuntimeException => new RuntimeException('test');
+
+        $result = ThrowableToErrorContextTransformer::transform($create(...array_fill(0, 10_001, 1)));
+
+        self::assertSame(['array', '*SKIPPED over 10000 entries*'], $result[0]['trace'][0]['args'] ?? null);
+    }
+
+    public function testNestedEntriesAreCounted(): void
+    {
+        $create = static fn (mixed ...$args): RuntimeException => new RuntimeException('test');
+
+        $result = ThrowableToErrorContextTransformer::transform($create(array_fill(0, 9_998, 1), 'foo'));
+
+        self::assertSame(
+            [
+                ['array', array_fill(0, 9_998, ['integer', 1])],
+                ['string', 'foo'],
+            ],
+            $result[0]['trace'][0]['args'] ?? null,
+        );
+    }
+
+    public function testTooManyNestedEntriesAreSkipped(): void
+    {
+        $create = static fn (mixed ...$args): RuntimeException => new RuntimeException('test');
+
+        $result = ThrowableToErrorContextTransformer::transform($create(array_fill(0, 10_000, 1)));
+
+        self::assertSame(
+            [
+                ['array', ['array', '*SKIPPED over 10000 entries*']],
+            ],
+            $result[0]['trace'][0]['args'] ?? null,
+        );
     }
 
     /**

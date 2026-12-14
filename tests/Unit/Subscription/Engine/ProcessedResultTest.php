@@ -49,4 +49,27 @@ final class ProcessedResultTest extends TestCase
         self::assertFalse($result->finished);
         self::assertSame([$error], $result->errors);
     }
+
+    public function testNotFinishedByDefault(): void
+    {
+        $object = new ProcessedResult(5);
+
+        self::assertFalse($object->finished);
+        self::assertSame([], $object->errors);
+    }
+
+    public function testMergeFinished(): void
+    {
+        $error1 = new Error('foo', 'bar', new RuntimeException('error'));
+        $error2 = new Error('baz', 'bar', new RuntimeException('error'));
+
+        $result = ProcessedResult::merge([
+            new ProcessedResult(2, true, [$error1]),
+            new ProcessedResult(3, true, [$error2]),
+        ]);
+
+        self::assertSame(5, $result->processedMessages);
+        self::assertTrue($result->finished);
+        self::assertSame([$error1, $error2], $result->errors);
+    }
 }
