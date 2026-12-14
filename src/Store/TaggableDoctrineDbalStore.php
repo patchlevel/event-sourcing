@@ -38,7 +38,9 @@ use Patchlevel\EventSourcing\Store\Criteria\EventIdCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\EventsCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\FromIndexCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\FromPlayheadCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\HeaderCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\IndexCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\PayloadCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\StreamCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\TagCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\ToIndexCriterion;
@@ -103,7 +105,7 @@ final class TaggableDoctrineDbalStore implements Store, AppendStore, ListenableS
 
     private readonly ClockInterface $clock;
 
-    /** @var array{table_name: string, locking: bool, lock_id: int, lock_timeout: int, keep_index: bool, default_stream_name: string} */
+    /** @var array{table_name: string, locking: bool, lock_id: int, lock_timeout: int, keep_index: bool, default_stream_name: string, payload_index: bool, custom_headers_index: bool} */
     private readonly array $config;
 
     private bool $hasLock = false;
@@ -121,7 +123,7 @@ final class TaggableDoctrineDbalStore implements Store, AppendStore, ListenableS
 
     private readonly bool $supportsGinIndex;
 
-    /** @param array{table_name?: string, locking?: bool, lock_id?: int, lock_timeout?: int, keep_index?: bool, default_stream_name?: string} $config */
+    /** @param array{table_name?: string, locking?: bool, lock_id?: int, lock_timeout?: int, keep_index?: bool, default_stream_name?: string, payload_index?: bool, custom_headers_index?: bool} $config */
     public function __construct(
         private readonly Connection $connection,
         private readonly EventSerializer $eventSerializer,
@@ -140,6 +142,8 @@ final class TaggableDoctrineDbalStore implements Store, AppendStore, ListenableS
             'lock_timeout' => -1,
             'keep_index' => false,
             'default_stream_name' => 'main',
+            'payload_index' => false,
+            'custom_headers_index' => false,
         ], $config);
 
         $platform = $this->connection->getDatabasePlatform();
@@ -273,6 +277,46 @@ final class TaggableDoctrineDbalStore implements Store, AppendStore, ListenableS
                     }
 
                     $builder->setParameter('tags', json_encode($criterion->tags));
+                    break;
+                case PayloadCriterion::class:
+                    if (!$this->isPostgres) {
+                        throw new UnsupportedCriterion($criterion::class);
+                    }
+
+                    if ($criterion->payload === []) {
+                        break;
+                    }
+
+                    $builder->andWhere('event_payload @> :payload::jsonb');
+                    $builder->setParameter('payload', json_encode($criterion->payload, JSON_THROW_ON_ERROR));
+                    break;
+                case HeaderCriterion::class:
+                    if (!$this->isPostgres) {
+                        throw new UnsupportedCriterion($criterion::class);
+                    }
+
+                    $headers = [];
+                    $position = 0;
+
+                    foreach ($criterion->headers as $headerName => $header) {
+                        if ($header !== []) {
+                            $headers[$headerName] = $header;
+
+                            continue;
+                        }
+
+                        // a header without properties is stored as an empty list, so containment can not be used
+                        $builder->andWhere('jsonb_exists(custom_headers, :header_' . $position . ')');
+                        $builder->setParameter('header_' . $position, (string)$headerName);
+                        $position++;
+                    }
+
+                    if ($headers === []) {
+                        break;
+                    }
+
+                    $builder->andWhere('custom_headers @> :headers::jsonb');
+                    $builder->setParameter('headers', json_encode($headers, JSON_THROW_ON_ERROR));
                     break;
                 default:
                     throw new UnsupportedCriterion($criterion::class);
@@ -708,6 +752,21 @@ final class TaggableDoctrineDbalStore implements Store, AppendStore, ListenableS
             $table->addIndex(
                 ['tags'],
                 $this->config['table_name'] . '_tags' . Dbal\PostgreSQLPlatform::GIN_INDEX_SUFFIX,
+            );
+        }
+
+        foreach (['payload_index' => 'event_payload', 'custom_headers_index' => 'custom_headers'] as $option => $column) {
+            if (!$this->config[$option]) {
+                continue;
+            }
+
+            if (!$this->supportsGinIndex) {
+                throw new GinIndexNotSupported($option, $this->connection->getDatabasePlatform()::class);
+            }
+
+            $table->addIndex(
+                [$column],
+                $this->config['table_name'] . '_' . $column . Dbal\PostgreSQLPlatform::GIN_INDEX_SUFFIX,
             );
         }
 

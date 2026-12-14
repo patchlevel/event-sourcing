@@ -22,11 +22,14 @@ use Patchlevel\EventSourcing\Store\Criteria\EventIdCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\EventsCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\FromIndexCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\FromPlayheadCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\HeaderCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\IndexCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\PayloadCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\StreamCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\TagCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\ToIndexCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\ToPlayheadCriterion;
+use Patchlevel\EventSourcing\Store\GinIndexNotSupported;
 use Patchlevel\EventSourcing\Store\Header\EventIdHeader;
 use Patchlevel\EventSourcing\Store\Header\IndexHeader;
 use Patchlevel\EventSourcing\Store\Header\PlayheadHeader;
@@ -40,6 +43,7 @@ use Patchlevel\EventSourcing\Store\UnsupportedCriterion;
 use Patchlevel\EventSourcing\Tests\DbalManager;
 use Patchlevel\EventSourcing\Tests\Integration\Store\Events\ExternEvent;
 use Patchlevel\EventSourcing\Tests\Integration\Store\Events\ProfileCreated;
+use Patchlevel\EventSourcing\Tests\Integration\Store\Header\FlagHeader;
 use Patchlevel\EventSourcing\Tests\Integration\Store\Header\TraceHeader;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
@@ -1304,6 +1308,212 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         self::assertCount(1, $messages);
         self::assertEquals(new ProfileCreated($profileId, 'test'), $messages[0]->event());
         self::assertEquals(new TraceHeader('trace-1'), $messages[0]->header(TraceHeader::class));
+    }
+
+    public function testPayloadCriterion(): void
+    {
+        if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            $this->markTestSkipped('only postgres supports the payload criterion');
+        }
+
+        $store = new StreamDoctrineDbalStore(
+            $this->connection,
+            DefaultEventSerializer::createFromPaths([__DIR__ . '/Events']),
+            DefaultHeadersSerializer::createFromPaths([__DIR__ . '/Header']),
+        );
+
+        $store->save(
+            Message::create(new ProfileCreated(ProfileId::generate(), 'foo'))
+                ->withHeader(new StreamNameHeader('profile-1'))
+                ->withHeader(new PlayheadHeader(1))
+                ->withHeader(new RecordedOnHeader(new DateTimeImmutable('2020-01-01 00:00:00'))),
+            Message::create(new ProfileCreated(ProfileId::generate(), 'bar'))
+                ->withHeader(new StreamNameHeader('profile-1'))
+                ->withHeader(new PlayheadHeader(2))
+                ->withHeader(new RecordedOnHeader(new DateTimeImmutable('2020-01-01 00:00:00'))),
+            Message::create(new ProfileCreated(ProfileId::generate(), 'foo'))
+                ->withHeader(new StreamNameHeader('profile-2'))
+                ->withHeader(new PlayheadHeader(1))
+                ->withHeader(new RecordedOnHeader(new DateTimeImmutable('2020-01-01 00:00:00'))),
+        );
+
+        $stream = null;
+
+        try {
+            $stream = $store->load(new Criteria(new PayloadCriterion(['name' => 'foo'])));
+
+            self::assertSame(
+                ['profile-1', 'profile-2'],
+                array_map(
+                    static fn (Message $message) => $message->header(StreamNameHeader::class)->streamName,
+                    iterator_to_array($stream, false),
+                ),
+            );
+        } finally {
+            $stream?->close();
+        }
+
+        self::assertSame(2, $store->count(new Criteria(new PayloadCriterion(['name' => 'foo']))));
+        self::assertSame(1, $store->count(new Criteria(new PayloadCriterion(['name' => 'bar']))));
+        self::assertSame(0, $store->count(new Criteria(new PayloadCriterion(['name' => 'baz']))));
+        self::assertSame(3, $store->count(new Criteria(new PayloadCriterion([]))));
+        self::assertSame(
+            1,
+            $store->count(new Criteria(new StreamCriterion('profile-2'), new PayloadCriterion(['name' => 'foo']))),
+        );
+    }
+
+    public function testPayloadCriterionOnNotSupportedPlatform(): void
+    {
+        if ($this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            $this->markTestSkipped('postgres supports the payload criterion');
+        }
+
+        $store = new StreamDoctrineDbalStore(
+            $this->connection,
+            DefaultEventSerializer::createFromPaths([__DIR__ . '/Events']),
+            DefaultHeadersSerializer::createFromPaths([__DIR__ . '/Header']),
+        );
+
+        $this->expectException(UnsupportedCriterion::class);
+
+        $store->count(new Criteria(new PayloadCriterion(['name' => 'foo'])));
+    }
+
+    public function testHeaderCriterion(): void
+    {
+        if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            $this->markTestSkipped('only postgres supports the header criterion');
+        }
+
+        $store = new StreamDoctrineDbalStore(
+            $this->connection,
+            DefaultEventSerializer::createFromPaths([__DIR__ . '/Events']),
+            DefaultHeadersSerializer::createFromPaths([__DIR__ . '/Header']),
+        );
+
+        $store->save(
+            Message::create(new ProfileCreated(ProfileId::generate(), 'foo'))
+                ->withHeader(new StreamNameHeader('profile-1'))
+                ->withHeader(new PlayheadHeader(1))
+                ->withHeader(new RecordedOnHeader(new DateTimeImmutable('2020-01-01 00:00:00')))
+                ->withHeader(new TraceHeader('trace-1')),
+            Message::create(new ProfileCreated(ProfileId::generate(), 'foo'))
+                ->withHeader(new StreamNameHeader('profile-1'))
+                ->withHeader(new PlayheadHeader(2))
+                ->withHeader(new RecordedOnHeader(new DateTimeImmutable('2020-01-01 00:00:00')))
+                ->withHeader(new TraceHeader('trace-2')),
+            Message::create(new ProfileCreated(ProfileId::generate(), 'foo'))
+                ->withHeader(new StreamNameHeader('profile-2'))
+                ->withHeader(new PlayheadHeader(1))
+                ->withHeader(new RecordedOnHeader(new DateTimeImmutable('2020-01-01 00:00:00')))
+                ->withHeader(new FlagHeader()),
+            Message::create(new ProfileCreated(ProfileId::generate(), 'foo'))
+                ->withHeader(new StreamNameHeader('profile-3'))
+                ->withHeader(new PlayheadHeader(1))
+                ->withHeader(new RecordedOnHeader(new DateTimeImmutable('2020-01-01 00:00:00'))),
+        );
+
+        $stream = null;
+
+        try {
+            $stream = $store->load(new Criteria(new HeaderCriterion(['trace' => ['traceId' => 'trace-2']])));
+
+            $messages = iterator_to_array($stream, false);
+
+            self::assertCount(1, $messages);
+            self::assertEquals(new TraceHeader('trace-2'), $messages[0]->header(TraceHeader::class));
+        } finally {
+            $stream?->close();
+        }
+
+        self::assertSame(2, $store->count(new Criteria(new HeaderCriterion(['trace' => []]))));
+        self::assertSame(0, $store->count(new Criteria(new HeaderCriterion(['trace' => ['traceId' => 'trace-3']]))));
+        self::assertSame(0, $store->count(new Criteria(new HeaderCriterion(['unknown' => []]))));
+        self::assertSame(1, $store->count(new Criteria(new HeaderCriterion(['flag' => []]))));
+        self::assertSame(0, $store->count(new Criteria(new HeaderCriterion(['flag' => [], 'trace' => []]))));
+        self::assertSame(1, $store->count(new Criteria(new HeaderCriterion(['trace' => ['traceId' => 'trace-1']]))));
+        self::assertSame(
+            0,
+            $store->count(new Criteria(new HeaderCriterion(['trace' => ['traceId' => 'trace-1'], 'unknown' => []]))),
+        );
+        self::assertSame(4, $store->count(new Criteria(new HeaderCriterion([]))));
+    }
+
+    public function testHeaderCriterionOnNotSupportedPlatform(): void
+    {
+        if ($this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            $this->markTestSkipped('postgres supports the header criterion');
+        }
+
+        $store = new StreamDoctrineDbalStore(
+            $this->connection,
+            DefaultEventSerializer::createFromPaths([__DIR__ . '/Events']),
+            DefaultHeadersSerializer::createFromPaths([__DIR__ . '/Header']),
+        );
+
+        $this->expectException(UnsupportedCriterion::class);
+
+        $store->count(new Criteria(new HeaderCriterion(['trace' => ['traceId' => 'trace-1']])));
+    }
+
+    public function testGinIndexOnPayloadAndCustomHeaders(): void
+    {
+        if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            $this->markTestSkipped('only postgres supports gin indexes');
+        }
+
+        $store = new StreamDoctrineDbalStore(
+            $this->connection,
+            DefaultEventSerializer::createFromPaths([__DIR__ . '/Events']),
+            DefaultHeadersSerializer::createFromPaths([__DIR__ . '/Header']),
+            config: ['payload_index' => true, 'custom_headers_index' => true],
+        );
+
+        $schemaDirector = new DoctrineSchemaDirector($this->connection, $store);
+        $schemaDirector->update();
+
+        self::assertSame(
+            [
+                'event_store_custom_headers_gin_idx' => 'CREATE INDEX event_store_custom_headers_gin_idx ON public.event_store USING gin (custom_headers jsonb_path_ops)',
+                'event_store_event_payload_gin_idx' => 'CREATE INDEX event_store_event_payload_gin_idx ON public.event_store USING gin (event_payload jsonb_path_ops)',
+            ],
+            $this->connection->fetchAllKeyValue(
+                "SELECT indexname, indexdef FROM pg_indexes WHERE indexname IN ('event_store_event_payload_gin_idx', 'event_store_custom_headers_gin_idx') ORDER BY indexname",
+            ),
+        );
+        self::assertSame([], $schemaDirector->dryRunUpdate());
+
+        $store->save(
+            Message::create(new ProfileCreated(ProfileId::generate(), 'foo'))
+                ->withHeader(new StreamNameHeader('profile-1'))
+                ->withHeader(new PlayheadHeader(1))
+                ->withHeader(new RecordedOnHeader(new DateTimeImmutable('2020-01-01 00:00:00')))
+                ->withHeader(new TraceHeader('trace-1')),
+        );
+
+        self::assertSame(1, $store->count(new Criteria(new PayloadCriterion(['name' => 'foo']))));
+        self::assertSame(1, $store->count(new Criteria(new HeaderCriterion(['trace' => ['traceId' => 'trace-1']]))));
+    }
+
+    public function testGinIndexOnNotSupportedPlatform(): void
+    {
+        if ($this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            $this->markTestSkipped('postgres supports gin indexes');
+        }
+
+        $store = new StreamDoctrineDbalStore(
+            $this->connection,
+            DefaultEventSerializer::createFromPaths([__DIR__ . '/Events']),
+            DefaultHeadersSerializer::createFromPaths([__DIR__ . '/Header']),
+            config: ['payload_index' => true],
+        );
+
+        $schemaDirector = new DoctrineSchemaDirector($this->connection, $store);
+
+        $this->expectException(GinIndexNotSupported::class);
+
+        $schemaDirector->dryRunUpdate();
     }
 
     private function skipIfNoLockTimeout(): void

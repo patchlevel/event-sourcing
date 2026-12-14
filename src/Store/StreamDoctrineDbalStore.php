@@ -35,7 +35,9 @@ use Patchlevel\EventSourcing\Store\Criteria\EventIdCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\EventsCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\FromIndexCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\FromPlayheadCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\HeaderCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\IndexCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\PayloadCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\StreamCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\ToIndexCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\ToPlayheadCriterion;
@@ -62,10 +64,13 @@ use function implode;
 use function in_array;
 use function is_int;
 use function is_string;
+use function json_encode;
 use function sprintf;
 use function str_contains;
 use function str_replace;
 use function usleep;
+
+use const JSON_THROW_ON_ERROR;
 
 final class StreamDoctrineDbalStore implements Store, ListenableStore, DoctrineSchemaConfigurator, ProvideDbalConnection
 {
@@ -91,7 +96,7 @@ final class StreamDoctrineDbalStore implements Store, ListenableStore, DoctrineS
 
     private readonly ClockInterface $clock;
 
-    /** @var array{table_name: string, locking: bool, lock_id: int, lock_timeout: int, keep_index: bool} */
+    /** @var array{table_name: string, locking: bool, lock_id: int, lock_timeout: int, keep_index: bool, payload_index: bool, custom_headers_index: bool} */
     private readonly array $config;
 
     private bool $hasLock = false;
@@ -99,7 +104,7 @@ final class StreamDoctrineDbalStore implements Store, ListenableStore, DoctrineS
     /** @var WeakReference<PDO>|null */
     private WeakReference|null $listeningConnection = null;
 
-    /** @param array{table_name?: string, locking?: bool, lock_id?: int, lock_timeout?: int, keep_index?: bool} $config */
+    /** @param array{table_name?: string, locking?: bool, lock_id?: int, lock_timeout?: int, keep_index?: bool, payload_index?: bool, custom_headers_index?: bool} $config */
     public function __construct(
         private readonly Connection $connection,
         private readonly EventSerializer $eventSerializer,
@@ -116,6 +121,8 @@ final class StreamDoctrineDbalStore implements Store, ListenableStore, DoctrineS
             'lock_id' => self::DEFAULT_LOCK_ID,
             'lock_timeout' => -1,
             'keep_index' => false,
+            'payload_index' => false,
+            'custom_headers_index' => false,
         ], $config);
     }
 
@@ -228,6 +235,46 @@ final class StreamDoctrineDbalStore implements Store, ListenableStore, DoctrineS
                 case EventIdCriterion::class:
                     $builder->andWhere('event_id = :event_id');
                     $builder->setParameter('event_id', $criterion->eventId);
+                    break;
+                case PayloadCriterion::class:
+                    if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+                        throw new UnsupportedCriterion($criterion::class);
+                    }
+
+                    if ($criterion->payload === []) {
+                        break;
+                    }
+
+                    $builder->andWhere('event_payload @> :payload::jsonb');
+                    $builder->setParameter('payload', json_encode($criterion->payload, JSON_THROW_ON_ERROR));
+                    break;
+                case HeaderCriterion::class:
+                    if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+                        throw new UnsupportedCriterion($criterion::class);
+                    }
+
+                    $headers = [];
+                    $position = 0;
+
+                    foreach ($criterion->headers as $headerName => $header) {
+                        if ($header !== []) {
+                            $headers[$headerName] = $header;
+
+                            continue;
+                        }
+
+                        // a header without properties is stored as an empty list, so containment can not be used
+                        $builder->andWhere('jsonb_exists(custom_headers, :header_' . $position . ')');
+                        $builder->setParameter('header_' . $position, (string)$headerName);
+                        $position++;
+                    }
+
+                    if ($headers === []) {
+                        break;
+                    }
+
+                    $builder->andWhere('custom_headers @> :headers::jsonb');
+                    $builder->setParameter('headers', json_encode($headers, JSON_THROW_ON_ERROR));
                     break;
                 default:
                     throw new UnsupportedCriterion($criterion::class);
@@ -442,7 +489,8 @@ final class StreamDoctrineDbalStore implements Store, ListenableStore, DoctrineS
             return;
         }
 
-        $isPostgres = $connection->getDatabasePlatform() instanceof PostgreSQLPlatform;
+        $platform = $connection->getDatabasePlatform();
+        $isPostgres = $platform instanceof PostgreSQLPlatform;
         $jsonOptions = $isPostgres ? ['jsonb' => true] : [];
 
         $table = $schema->createTable($this->config['table_name']);
@@ -475,6 +523,21 @@ final class StreamDoctrineDbalStore implements Store, ListenableStore, DoctrineS
         $table->setPrimaryKey(['id']);
         $table->addUniqueIndex(['event_id']);
         $table->addUniqueIndex(['stream', 'playhead']);
+
+        foreach (['payload_index' => 'event_payload', 'custom_headers_index' => 'custom_headers'] as $option => $column) {
+            if (!$this->config[$option]) {
+                continue;
+            }
+
+            if (!$platform instanceof Dbal\PostgreSQLPlatform) {
+                throw new GinIndexNotSupported($option, $platform::class);
+            }
+
+            $table->addIndex(
+                [$column],
+                $this->config['table_name'] . '_' . $column . Dbal\PostgreSQLPlatform::GIN_INDEX_SUFFIX,
+            );
+        }
 
         if ($isPostgres) {
             // the predicate is written the way postgres returns it, otherwise the schema diff never settles
