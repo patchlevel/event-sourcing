@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Tests\Unit\Metadata\Message;
 
+use Patchlevel\EventSourcing\Causation\Header\CausationHeader;
+use Patchlevel\EventSourcing\Causation\Header\CorrelationHeader;
 use Patchlevel\EventSourcing\Metadata\Message\HeaderClassNotRegistered;
 use Patchlevel\EventSourcing\Metadata\Message\HeaderNameNotRegistered;
 use Patchlevel\EventSourcing\Metadata\Message\MessageHeaderRegistry;
@@ -105,5 +107,7 @@ final class MessageHeaderRegistryTest extends TestCase
         self::assertTrue($registry->hasHeaderName('eventId'));
         self::assertTrue($registry->hasHeaderName('index'));
         self::assertTrue($registry->hasHeaderName('tags'));
+        self::assertSame(CorrelationHeader::class, $registry->headerClass('correlation'));
+        self::assertSame(CausationHeader::class, $registry->headerClass('causation'));
     }
 }

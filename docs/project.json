@@ -81,6 +81,10 @@
           "file": "message-decorator.md"
         },
         {
+          "title": "Causation",
+          "file": "causation.md"
+        },
+        {
           "title": "Split Stream",
           "file": "split-stream.md"
         },
