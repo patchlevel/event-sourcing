@@ -19,6 +19,8 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
+use function substr_count;
+
 #[CoversClass(DebugCommand::class)]
 final class DebugCommandTest extends TestCase
 {
@@ -87,5 +89,31 @@ final class DebugCommandTest extends TestCase
         self::assertStringContainsString('projector', $content);
         self::assertStringContainsString('from_beginning', $content);
         self::assertStringContainsString('profile.created', $content);
+    }
+
+    public function testShowAggregatesAndEvents(): void
+    {
+        $command = new DebugCommand(
+            new AggregateRootRegistry(['foo_aggregate' => Profile::class]),
+            new EventRegistry(['bar_event' => ProfileCreated::class]),
+        );
+
+        $input = new ArrayInput([]);
+        $output = new BufferedOutput();
+
+        $exitCode = $command->run($input, $output);
+
+        self::assertSame(0, $exitCode);
+
+        $content = $output->fetch();
+
+        self::assertStringContainsString('Aggregates', $content);
+        self::assertStringContainsString('Events', $content);
+        self::assertSame(2, substr_count($content, ' name '));
+        self::assertSame(2, substr_count($content, ' class '));
+        self::assertStringContainsString('foo_aggregate', $content);
+        self::assertStringContainsString(Profile::class, $content);
+        self::assertStringContainsString('bar_event', $content);
+        self::assertStringContainsString(ProfileCreated::class, $content);
     }
 }

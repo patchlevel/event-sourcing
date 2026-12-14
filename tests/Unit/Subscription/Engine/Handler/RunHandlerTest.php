@@ -11,6 +11,7 @@ use Patchlevel\EventSourcing\Attribute\Subscriber;
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Message\Stream;
 use Patchlevel\EventSourcing\Subscription\Engine\Command\Run as RunCommand;
+use Patchlevel\EventSourcing\Subscription\Engine\Error;
 use Patchlevel\EventSourcing\Subscription\Engine\Event\OnCommand;
 use Patchlevel\EventSourcing\Subscription\Engine\FailedMessageProcessor;
 use Patchlevel\EventSourcing\Subscription\Engine\Handler\RunHandler;
@@ -19,6 +20,7 @@ use Patchlevel\EventSourcing\Subscription\Engine\Listener\FailSubscriber;
 use Patchlevel\EventSourcing\Subscription\Engine\Listener\RetrySubscriber;
 use Patchlevel\EventSourcing\Subscription\Engine\MessageLoader;
 use Patchlevel\EventSourcing\Subscription\Engine\MessageProcessor;
+use Patchlevel\EventSourcing\Subscription\Engine\ProcessedResult;
 use Patchlevel\EventSourcing\Subscription\Engine\SubscriptionManager;
 use Patchlevel\EventSourcing\Subscription\Engine\SubscriptionRunner;
 use Patchlevel\EventSourcing\Subscription\RetryStrategy\ClockBasedRetryStrategy;
@@ -26,6 +28,10 @@ use Patchlevel\EventSourcing\Subscription\RetryStrategy\NoRetryStrategy;
 use Patchlevel\EventSourcing\Subscription\RetryStrategy\RetryStrategyRepository;
 use Patchlevel\EventSourcing\Subscription\RunMode;
 use Patchlevel\EventSourcing\Subscription\Status;
+use Patchlevel\EventSourcing\Subscription\Store\PartitionInboxStore;
+use Patchlevel\EventSourcing\Subscription\Store\SubscriptionCriteria;
+use Patchlevel\EventSourcing\Subscription\Store\SubscriptionStats;
+use Patchlevel\EventSourcing\Subscription\Store\SubscriptionStore;
 use Patchlevel\EventSourcing\Subscription\Subscriber\MetadataSubscriberAccessorRepository;
 use Patchlevel\EventSourcing\Subscription\Subscription;
 use Patchlevel\EventSourcing\Subscription\SubscriptionError;
@@ -594,5 +600,273 @@ final class RunHandlerTest extends TestCase
         );
 
         self::assertEquals($message, $subscriber->message);
+    }
+
+    public function testRunWithoutPartitionSupport(): void
+    {
+        $messageLoader = $this->createMock(MessageLoader::class);
+        $messageLoader->expects($this->never())->method('load');
+
+        $store = $this->createMock(SubscriptionStore::class);
+        $store
+            ->expects($this->once())
+            ->method('find')
+            ->with(new SubscriptionCriteria(ids: ['foo'], groups: ['bar'], status: [Status::Active]))
+            ->willReturn([]);
+        $store->expects($this->never())->method('stats');
+
+        $subscriptionManager = new SubscriptionManager($store);
+        $subscriberRepository = new MetadataSubscriberAccessorRepository([]);
+        $eventDispatcher = new EventDispatcher();
+
+        $handler = new RunHandler(
+            $subscriptionManager,
+            new SubscriptionRunner(
+                $messageLoader,
+                $subscriptionManager,
+                $subscriberRepository,
+                new MessageProcessor($subscriberRepository, $eventDispatcher, [], new NullLogger()),
+                $eventDispatcher,
+                new NullLogger(),
+            ),
+        );
+
+        $result = $handler(new RunCommand(['foo'], ['bar']));
+
+        self::assertEquals(new ProcessedResult(0, true), $result);
+    }
+
+    public function testRunWithPartitionSupport(): void
+    {
+        $messageLoader = $this->createMock(MessageLoader::class);
+        $messageLoader->expects($this->never())->method('load');
+
+        $criteria = [];
+
+        $store = $this->createMock(PartitionInboxStore::class);
+        $store->expects($this->exactly(3))->method('find')->willReturnCallback(
+            static function (SubscriptionCriteria|null $findCriteria = null) use (&$criteria): array {
+                $criteria[] = $findCriteria;
+
+                return [];
+            },
+        );
+        $store->expects($this->never())->method('stats');
+
+        $subscriptionManager = new SubscriptionManager($store);
+        $subscriberRepository = new MetadataSubscriberAccessorRepository([]);
+        $eventDispatcher = new EventDispatcher();
+
+        $handler = new RunHandler(
+            $subscriptionManager,
+            new SubscriptionRunner(
+                $messageLoader,
+                $subscriptionManager,
+                $subscriberRepository,
+                new MessageProcessor($subscriberRepository, $eventDispatcher, [], new NullLogger()),
+                $eventDispatcher,
+                new NullLogger(),
+            ),
+        );
+
+        $result = $handler(new RunCommand(['foo'], ['bar']));
+
+        self::assertEquals(new ProcessedResult(0, true), $result);
+        self::assertEquals(
+            [
+                new SubscriptionCriteria(ids: ['foo'], groups: ['bar'], status: [Status::Active], partitions: false),
+                new SubscriptionCriteria(
+                    ids: ['foo'],
+                    groups: ['bar'],
+                    status: [Status::Active],
+                    partitions: true,
+                    pendingPartitionsOnly: true,
+                ),
+                new SubscriptionCriteria(
+                    ids: ['foo'],
+                    groups: ['bar'],
+                    status: [Status::Finished],
+                    partitions: false,
+                ),
+            ],
+            $criteria,
+        );
+    }
+
+    public function testRunWithFinishedSubscriberWithoutOpenPartitions(): void
+    {
+        $messageLoader = $this->createMock(MessageLoader::class);
+        $messageLoader->expects($this->never())->method('load');
+
+        $criteria = [];
+
+        $store = $this->createMock(PartitionInboxStore::class);
+        $store->expects($this->exactly(3))->method('find')->willReturnCallback(
+            static function (SubscriptionCriteria|null $findCriteria = null) use (&$criteria): array {
+                $criteria[] = $findCriteria;
+
+                return $findCriteria?->status === [Status::Finished]
+                    ? [new Subscription('test', Subscription::DEFAULT_GROUP, RunMode::Once, Status::Finished)]
+                    : [];
+            },
+        );
+        $store
+            ->expects($this->once())
+            ->method('stats')
+            ->with(new SubscriptionCriteria(ids: ['test'], status: [Status::Active], partitions: true))
+            ->willReturn(new SubscriptionStats());
+
+        $subscriptionManager = new SubscriptionManager($store);
+        $subscriberRepository = new MetadataSubscriberAccessorRepository([]);
+        $eventDispatcher = new EventDispatcher();
+
+        $handler = new RunHandler(
+            $subscriptionManager,
+            new SubscriptionRunner(
+                $messageLoader,
+                $subscriptionManager,
+                $subscriberRepository,
+                new MessageProcessor($subscriberRepository, $eventDispatcher, [], new NullLogger()),
+                $eventDispatcher,
+                new NullLogger(),
+            ),
+        );
+
+        $result = $handler(new RunCommand());
+
+        self::assertEquals(new ProcessedResult(0, true), $result);
+        self::assertEquals(
+            [
+                new SubscriptionCriteria(status: [Status::Active], partitions: false),
+                new SubscriptionCriteria(status: [Status::Active], partitions: true, pendingPartitionsOnly: true),
+                new SubscriptionCriteria(status: [Status::Finished], partitions: false),
+            ],
+            $criteria,
+        );
+    }
+
+    public function testRunWithFinishedSubscriberWithOpenPartitions(): void
+    {
+        $messageLoader = $this->createMock(MessageLoader::class);
+        $messageLoader->expects($this->never())->method('load');
+
+        $criteria = [];
+
+        $store = $this->createMock(PartitionInboxStore::class);
+        $store->expects($this->exactly(4))->method('find')->willReturnCallback(
+            static function (SubscriptionCriteria|null $findCriteria = null) use (&$criteria): array {
+                $criteria[] = $findCriteria;
+
+                return $findCriteria?->status === [Status::Finished]
+                    ? [new Subscription('test', Subscription::DEFAULT_GROUP, RunMode::Once, Status::Finished)]
+                    : [];
+            },
+        );
+        $store
+            ->expects($this->once())
+            ->method('stats')
+            ->with(new SubscriptionCriteria(ids: ['test'], status: [Status::Active], partitions: true))
+            ->willReturn(new SubscriptionStats([Status::Active->value => 1]));
+
+        $subscriptionManager = new SubscriptionManager($store);
+        $subscriberRepository = new MetadataSubscriberAccessorRepository([]);
+        $eventDispatcher = new EventDispatcher();
+
+        $handler = new RunHandler(
+            $subscriptionManager,
+            new SubscriptionRunner(
+                $messageLoader,
+                $subscriptionManager,
+                $subscriberRepository,
+                new MessageProcessor($subscriberRepository, $eventDispatcher, [], new NullLogger()),
+                $eventDispatcher,
+                new NullLogger(),
+            ),
+        );
+
+        $result = $handler(new RunCommand());
+
+        self::assertEquals(new ProcessedResult(0, true), $result);
+        self::assertEquals(
+            [
+                new SubscriptionCriteria(status: [Status::Active], partitions: false),
+                new SubscriptionCriteria(status: [Status::Active], partitions: true, pendingPartitionsOnly: true),
+                new SubscriptionCriteria(status: [Status::Finished], partitions: false),
+                new SubscriptionCriteria(ids: ['test'], status: [Status::Active], partitions: true),
+            ],
+            $criteria,
+        );
+    }
+
+    public function testRunMultipleSubscriptions(): void
+    {
+        $subscriber1 = new #[Subscriber('test1', RunMode::FromBeginning)]
+        class {
+            public Message|null $message = null;
+
+            #[Subscribe(ProfileVisited::class)]
+            public function handle(Message $message): void
+            {
+                $this->message = $message;
+            }
+        };
+
+        $subscriber2 = new #[Subscriber('test2', RunMode::FromBeginning)]
+        class {
+            public Message|null $message = null;
+
+            #[Subscribe(ProfileVisited::class)]
+            public function handle(Message $message): void
+            {
+                $this->message = $message;
+            }
+        };
+
+        $store = new DummySubscriptionStore([
+            new Subscription('test1', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active),
+            new Subscription('test2', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active),
+        ]);
+
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $messageLoader = $this->createMock(MessageLoader::class);
+        $messageLoader->expects($this->exactly(2))->method('load')->with(null)->willReturnCallback(
+            static fn (): Stream => new Stream([1 => $message]),
+        );
+
+        [$handler] = $this->createHandler($messageLoader, $store, [$subscriber1, $subscriber2]);
+        $result = $handler(new RunCommand());
+
+        self::assertEquals(new ProcessedResult(2, true), $result);
+        self::assertSame($message, $subscriber1->message);
+        self::assertSame($message, $subscriber2->message);
+    }
+
+    public function testRunWithErrorWhileLoading(): void
+    {
+        $subscriber = new #[Subscriber('test', RunMode::FromBeginning)]
+        class {
+            #[Subscribe(ProfileVisited::class)]
+            public function handle(Message $message): void
+            {
+            }
+        };
+
+        $store = new DummySubscriptionStore([
+            new Subscription('test', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active),
+        ]);
+
+        $exception = new RuntimeException('LOAD ERROR');
+
+        $messageLoader = $this->createMock(MessageLoader::class);
+        $messageLoader->expects($this->once())->method('load')->with(null)->willThrowException($exception);
+
+        [$handler] = $this->createHandler($messageLoader, $store, [$subscriber]);
+        $result = $handler(new RunCommand());
+
+        self::assertEquals(
+            new ProcessedResult(0, false, [new Error('test', 'LOAD ERROR', $exception)]),
+            $result,
+        );
     }
 }
