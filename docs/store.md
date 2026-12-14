@@ -63,6 +63,10 @@ The table structure of the `StreamDoctrineDbalStore` looks like this:
 | archived         | bool     | If the event is archived                         |
 | custom_headers   | json     | Custom headers for the event                     |
 
+:::note
+On PostgreSQL the json columns are created as `jsonb`.
+:::
+
 ### TaggableDoctrineDbalStore
 
 The `TaggableDoctrineDbalStore` works like the `StreamDoctrineDbalStore`, but additionally stores the
@@ -123,6 +127,10 @@ The table structure of the `TaggableDoctrineDbalStore` looks like this:
 | archived       | bool     | If the event is archived                      |
 | tags           | ?json    | The tags attached to the event                |
 | custom_headers | json     | Custom headers for the event                  |
+
+:::note
+On PostgreSQL the json columns are created as `jsonb`.
+:::
 
 If you query by tags, e.g. with the [dynamic consistency boundary](dynamic-consistency-boundary.md),
 you can add a GIN index on the `tags` column on PostgreSQL by registering the `PostgreSQLPlatformMiddleware`.

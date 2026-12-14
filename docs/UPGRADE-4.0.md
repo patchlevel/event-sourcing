@@ -660,6 +660,28 @@ on `(stream, playhead) WHERE archived = false` instead of the index on `(stream,
 Loading an aggregate only reads events that are not archived, so the index gets smaller and skips archived events.
 Generate a new migration or run `event-sourcing:schema:update` to apply the change.
 
+### jsonb on PostgreSQL
+
+On PostgreSQL, the `StreamDoctrineDbalStore` and `TaggableDoctrineDbalStore` now create the
+`event_payload` and `custom_headers` columns as `jsonb` instead of `json`.
+Generate a new migration or run `event-sourcing:schema:update` to apply the change.
+
+```sql
+ALTER TABLE event_store ALTER event_payload TYPE JSONB;
+ALTER TABLE event_store ALTER custom_headers TYPE JSONB;
+```
+
+:::warning
+Changing the column type rewrites the whole table and locks it exclusively in the meantime.
+Plan a maintenance window for big event stores.
+:::
+
+:::warning
+`jsonb` does not keep the key order, whitespaces and duplicate keys of the stored json
+and rejects strings containing the null byte (`\u0000`).
+The migration fails if such a string is already stored in one of the columns.
+:::
+
 ## Stream
 
 The stream handling has been reworked. Previously the `Stream` was an interface that every store had to

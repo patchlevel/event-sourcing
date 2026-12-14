@@ -1236,6 +1236,76 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         self::assertFalse($schema->hasTable('event_store'));
     }
 
+    public function testJsonbColumnsOnPostgres(): void
+    {
+        if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            $this->markTestSkipped('only postgres supports jsonb');
+        }
+
+        $store = new StreamDoctrineDbalStore(
+            $this->connection,
+            DefaultEventSerializer::createFromPaths([__DIR__ . '/Events']),
+            DefaultHeadersSerializer::createFromPaths([__DIR__ . '/Header']),
+            $this->clock,
+        );
+
+        $schemaDirector = new DoctrineSchemaDirector($this->connection, $store);
+
+        self::assertSame(
+            ['custom_headers' => 'jsonb', 'event_payload' => 'jsonb'],
+            $this->connection->fetchAllKeyValue(
+                "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'event_store' AND column_name IN ('event_payload', 'custom_headers') ORDER BY column_name",
+            ),
+        );
+        self::assertSame([], $schemaDirector->dryRunUpdate());
+    }
+
+    public function testMigrateJsonColumnsToJsonbOnPostgres(): void
+    {
+        if (!$this->connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            $this->markTestSkipped('only postgres supports jsonb');
+        }
+
+        $store = new StreamDoctrineDbalStore(
+            $this->connection,
+            DefaultEventSerializer::createFromPaths([__DIR__ . '/Events']),
+            DefaultHeadersSerializer::createFromPaths([__DIR__ . '/Header']),
+            $this->clock,
+        );
+
+        $schemaDirector = new DoctrineSchemaDirector($this->connection, $store);
+
+        $this->connection->executeStatement(
+            'ALTER TABLE event_store ALTER event_payload TYPE json, ALTER custom_headers TYPE json',
+        );
+
+        $profileId = ProfileId::generate();
+
+        $store->save(
+            Message::create(new ProfileCreated($profileId, 'test'))
+                ->withHeader(new StreamNameHeader(sprintf('profile-%s', $profileId->toString())))
+                ->withHeader(new PlayheadHeader(1))
+                ->withHeader(new RecordedOnHeader(new DateTimeImmutable('2020-01-01 00:00:00')))
+                ->withHeader(new TraceHeader('trace-1')),
+        );
+
+        $schemaDirector->update();
+
+        self::assertSame(
+            ['custom_headers' => 'jsonb', 'event_payload' => 'jsonb'],
+            $this->connection->fetchAllKeyValue(
+                "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'event_store' AND column_name IN ('event_payload', 'custom_headers') ORDER BY column_name",
+            ),
+        );
+        self::assertSame([], $schemaDirector->dryRunUpdate());
+
+        $messages = iterator_to_array($store->load(), false);
+
+        self::assertCount(1, $messages);
+        self::assertEquals(new ProfileCreated($profileId, 'test'), $messages[0]->event());
+        self::assertEquals(new TraceHeader('trace-1'), $messages[0]->header(TraceHeader::class));
+    }
+
     private function skipIfNoLockTimeout(): void
     {
         if ($this->connection->getDatabasePlatform() instanceof SQLitePlatform) {
