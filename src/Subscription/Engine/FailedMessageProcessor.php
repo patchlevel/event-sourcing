@@ -15,6 +15,7 @@ use function sprintf;
 /**
  * Processes the message a subscription finally failed on, after its retries are used up: the #[OnFailed] method of the
  * subscriber gets the message and the subscription moves on, without such a method the subscription fails.
+ * The failed method is called through the subscriber middlewares, like the subscribe methods.
  *
  * @internal
  */
@@ -24,6 +25,7 @@ final class FailedMessageProcessor
         private readonly SubscriptionManager $subscriptionManager,
         private readonly SubscriberAccessorRepository $subscriberRepository,
         private readonly LoggerInterface|null $logger = null,
+        private readonly SubscriberMiddlewareChain $middlewareChain = new SubscriberMiddlewareChain(),
     ) {
     }
 
@@ -66,7 +68,18 @@ final class FailedMessageProcessor
         }
 
         try {
-            $failedMethod($message, $throwable);
+            $this->middlewareChain->run(
+                new SubscriberCall(
+                    $message,
+                    $subscription,
+                    $subscriber->metadata(),
+                    SubscriberCallType::Failed,
+                    $throwable,
+                ),
+                static function () use ($failedMethod, $message, $throwable): void {
+                    $failedMethod($message, $throwable);
+                },
+            );
             $subscription->changePosition($index);
             $subscription->resetRetry();
 

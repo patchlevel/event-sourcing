@@ -1565,6 +1565,8 @@ $subscriptionEngine = new DefaultSubscriptionEngine(
     $logger, // optional
     new DefaultCleaner([new DbalCleanupTaskHandler($projectionConnection)]), // optional but required if you want to use the cleanup feature
     new EventDispatcher(), // optional, to hook into the engine with own listeners
+    [], // optional, own argument resolvers
+    [], // optional, subscriber middlewares
 );
 ```
 ### Engine Events
@@ -1599,6 +1601,94 @@ $eventDispatcher->addListener(
     },
 );
 ```
+### Subscriber Middleware
+
+A subscriber middleware wraps the call of a subscriber for one message:
+the call of its subscribe method and the call of its [on failed](#on-failed) method.
+Unlike the engine events, a middleware runs around the subscriber, so it can open something before the call
+and is guaranteed to close it afterwards, even if the subscriber fails.
+This is useful for a logging context, a tenant switch or tracing.
+
+```php
+use Patchlevel\EventSourcing\Subscription\Engine\SubscriberCall;
+use Patchlevel\EventSourcing\Subscription\Engine\SubscriberMiddleware;
+use Psr\Log\LoggerInterface;
+
+final class LoggingMiddleware implements SubscriberMiddleware
+{
+    public function __construct(
+        private readonly LoggerInterface $logger,
+    ) {
+    }
+
+    public function handle(SubscriberCall $call, Closure $next): void
+    {
+        $context = [
+            'subscription' => $call->subscription->id(),
+            'type' => $call->type->value,
+        ];
+
+        $this->logger->info('start', $context);
+
+        try {
+            $next();
+        } finally {
+            $this->logger->info('end', $context);
+        }
+    }
+}
+```
+The `SubscriberCall` gives you the `message`, the `subscription` and the `metadata` of the subscriber.
+Its `type` tells you which method is called:
+
+| Type                            | Description                                                                              |
+|---------------------------------|------------------------------------------------------------------------------------------|
+| `SubscriberCallType::Subscribe` | The subscribe method is called with the message                                          |
+| `SubscriberCallType::Failed`    | The on failed method is called, `throwable` holds the error the subscription failed with |
+
+The middlewares are passed to the `DefaultSubscriptionEngine`. The first one is the outermost.
+
+```php
+use Patchlevel\EventSourcing\Subscription\Engine\DefaultSubscriptionEngine;
+use Patchlevel\EventSourcing\Subscription\Engine\MessageLoader;
+use Patchlevel\EventSourcing\Subscription\Store\SubscriptionStore;
+use Patchlevel\EventSourcing\Subscription\Subscriber\MetadataSubscriberAccessorRepository;
+use Psr\Log\LoggerInterface;
+
+/**
+ * @var MessageLoader $messageLoader
+ * @var SubscriptionStore $subscriptionStore
+ * @var MetadataSubscriberAccessorRepository $subscriberAccessorRepository
+ * @var LoggerInterface $logger
+ */
+$subscriptionEngine = new DefaultSubscriptionEngine(
+    $messageLoader,
+    $subscriptionStore,
+    $subscriberAccessorRepository,
+    subscriberMiddlewares: [new LoggingMiddleware($logger)],
+);
+```
+:::note
+The arguments of the subscribe method are resolved inside the middlewares,
+so an [event emitter](#event-emitter-resolver) is used within their scope.
+:::
+
+:::warning
+A middleware is only called if the subscriber is called.
+It is not called if the subscriber has no subscribe method for the event,
+if a listener stopped the subscription with `OnBeforeHandleMessage::$stop`
+or if the message is only routed into the inbox of a [partition](#partitioning).
+The methods of a subscriber that get no message are not wrapped either:
+setup, teardown, cleanup and the methods of a [batch](#batching).
+:::
+
+:::tip
+If a middleware does not call `$next`, the subscriber is skipped and the message counts as processed.
+An exception thrown by a middleware is handled like an exception of the subscriber.
+This also applies to the on failed method: if it is skipped the subscription moves on,
+if the middleware throws the subscription fails.
+:::
+
 ### Catch up Subscription Engine
 
 If aggregates are used in the processors and new events are generated there,
