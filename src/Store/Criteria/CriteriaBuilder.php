@@ -18,6 +18,12 @@ final class CriteriaBuilder
     /** @var list<string>|null */
     private array|null $events = null;
 
+    /** @var array<string, mixed>|null */
+    private array|null $payload = null;
+
+    /** @var array<string, array<string, mixed>>|null */
+    private array|null $headers = null;
+
     /** @param string|list<string>|null $streamName */
     public function streamName(string|array|null $streamName): self
     {
@@ -72,6 +78,30 @@ final class CriteriaBuilder
         return $this;
     }
 
+    /**
+     * @param array<string, mixed>|null $payload
+     *
+     * @experimental
+     */
+    public function payload(array|null $payload): self
+    {
+        $this->payload = $payload;
+
+        return $this;
+    }
+
+    /**
+     * @param array<string, array<string, mixed>>|null $headers
+     *
+     * @experimental
+     */
+    public function headers(array|null $headers): self
+    {
+        $this->headers = $headers;
+
+        return $this;
+    }
+
     public function build(): Criteria
     {
         $criteria = [];
@@ -98,6 +128,14 @@ final class CriteriaBuilder
 
         if ($this->events !== null) {
             $criteria[] = new EventsCriterion($this->events);
+        }
+
+        if ($this->payload !== null) {
+            $criteria[] = new PayloadCriterion($this->payload);
+        }
+
+        if ($this->headers !== null) {
+            $criteria[] = new HeaderCriterion($this->headers);
         }
 
         return new Criteria(...$criteria);

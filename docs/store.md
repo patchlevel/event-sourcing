@@ -40,13 +40,15 @@ in the doctrine dbal documentation.
 
 Following options are available in `StreamDoctrineDbalStore`:
 
-| Option       | Type   | Default     | Description                                   |
-|--------------|--------|-------------|-----------------------------------------------|
-| table_name   | string | event_store | The name of the table in the database         |
-| locking      | bool   | true        | If the store should use locking for writing   |
-| lock_id      | int    | 133742      | The id of the lock                            |
-| lock_timeout | int    | -1          | The timeout of the lock. -1 means no timeout  |
-| keep_index   | bool   | false       | If enabled, the index header is kept on save  |
+| Option               | Type   | Default     | Description                                                         |
+|----------------------|--------|-------------|---------------------------------------------------------------------|
+| table_name           | string | event_store | The name of the table in the database                               |
+| locking              | bool   | true        | If the store should use locking for writing                         |
+| lock_id              | int    | 133742      | The id of the lock                                                  |
+| lock_timeout         | int    | -1          | The timeout of the lock. -1 means no timeout                        |
+| keep_index           | bool   | false       | If enabled, the index header is kept on save                        |
+| payload_index        | bool   | false       | If enabled, a GIN index is created on `event_payload` (PostgreSQL)  |
+| custom_headers_index | bool   | false       | If enabled, a GIN index is created on `custom_headers` (PostgreSQL) |
 
 The table structure of the `StreamDoctrineDbalStore` looks like this:
 
@@ -112,6 +114,8 @@ Following options are available in `TaggableDoctrineDbalStore`:
 | lock_timeout        | int    | -1          | The timeout of the lock. -1 means no timeout        |
 | keep_index          | bool   | false       | If enabled, the index header is kept on save        |
 | default_stream_name | string | main        | Stream name used when a message has no stream header |
+| payload_index       | bool   | false       | If enabled, a GIN index is created on `event_payload` (PostgreSQL)  |
+| custom_headers_index | bool   | false       | If enabled, a GIN index is created on `custom_headers` (PostgreSQL) |
 
 The table structure of the `TaggableDoctrineDbalStore` looks like this:
 
@@ -134,6 +138,7 @@ On PostgreSQL the json columns are created as `jsonb`.
 
 If you query by tags, e.g. with the [dynamic consistency boundary](dynamic-consistency-boundary.md),
 you can add a GIN index on the `tags` column on PostgreSQL by registering the `PostgreSQLPlatformMiddleware`.
+The middleware is also needed for the `payload_index` and `custom_headers_index` options of both stores.
 
 ```php
 use Doctrine\DBAL\Configuration;
@@ -146,7 +151,6 @@ $connection = DriverManager::getConnection(
     (new Configuration())->setMiddlewares([new PostgreSQLPlatformMiddleware()]),
 );
 ```
-
 ### InMemoryStore
 
 We also offer an in-memory store for testing purposes.
@@ -402,6 +406,58 @@ $criteria = (new CriteriaBuilder())
 :::tip
 A stream name has the format `[aggregateName]-[aggregateId]`. To match every stream of an aggregate,
 use a wildcard with `StreamCriterion::startWith('profile-')`.
+:::
+
+#### Payload and headers
+
+On PostgreSQL you can filter the messages by the content of the event payload with the `PayloadCriterion`
+and by the content of the custom headers with the `HeaderCriterion`.
+Both check if the stored json contains the given subset, nested values included.
+
+```php
+use Patchlevel\EventSourcing\Store\Criteria\Criteria;
+use Patchlevel\EventSourcing\Store\Criteria\HeaderCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\PayloadCriterion;
+
+$criteria = new Criteria(
+    new PayloadCriterion(['name' => 'David', 'address' => ['city' => 'Berlin']]),
+    new HeaderCriterion(['trace' => ['traceId' => '42']]),
+);
+```
+The headers are indexed by their header name.
+An empty subset only checks that the header exists.
+
+```php
+use Patchlevel\EventSourcing\Store\Criteria\HeaderCriterion;
+
+$criterion = new HeaderCriterion(['trace' => []]);
+```
+:::experimental
+This feature is still experimental and may change in the future.
+Use it with caution.
+:::
+
+:::warning
+Both criteria are only supported by the `StreamDoctrineDbalStore` and the `TaggableDoctrineDbalStore` on PostgreSQL
+and need `jsonb` columns. All other stores and platforms throw an `UnsupportedCriterion` exception.
+If your schema was created before version 4.0, you need to migrate the columns to `jsonb` first.
+:::
+
+:::warning
+The criteria are compared with the json as it is stored in the database, not with your event or header objects.
+[Upcasting](upcasting.md) happens when the events are loaded,
+so old events are stored in their old shape and are not found by the new property names.
+[Sensitive data](sensitive-data.md) is stored encrypted and can not be queried.
+The values are stored normalized, so you have to pass the normalized value, e.g. a formatted date string.
+Renaming a property or changing a normalizer changes the result of your queries.
+:::
+
+:::note
+Without an index the database has to scan all events.
+Enable the `payload_index` or `custom_headers_index` store option to create a GIN index on the column.
+The index speeds up these criteria, but makes saving events slower and needs additional disk space.
+The store needs the `PostgreSQLPlatformMiddleware` on the connection to create the index.
+The check if a header exists, without a subset, does not benefit from the index.
 :::
 
 #### Stream
@@ -709,4 +765,5 @@ The save method in store and repository is already transactional.
 * [How to create messages](message.md)
 * [How to create projections](subscription.md)
 * [How to upcast events](upcasting.md)
+* [How to handle sensitive data](sensitive-data.md)
 * [How to configure cli commands](cli.md)

@@ -10,6 +10,8 @@ use Patchlevel\EventSourcing\Store\Criteria\CriteriaBuilder;
 use Patchlevel\EventSourcing\Store\Criteria\EventsCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\FromIndexCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\FromPlayheadCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\HeaderCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\PayloadCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\StreamCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\ToPlayheadCriterion;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -84,5 +86,53 @@ final class CriteriaBuilderTest extends TestCase
             new Criteria(new ToPlayheadCriterion(10)),
             $criteria,
         );
+    }
+
+    public function testPayload(): void
+    {
+        $builder = new CriteriaBuilder();
+        $criteria = $builder
+            ->payload(['name' => 'test'])
+            ->build();
+
+        self::assertEquals(
+            new Criteria(new PayloadCriterion(['name' => 'test'])),
+            $criteria,
+        );
+    }
+
+    public function testResetPayload(): void
+    {
+        $builder = new CriteriaBuilder();
+        $criteria = $builder
+            ->payload(['name' => 'test'])
+            ->payload(null)
+            ->build();
+
+        self::assertEquals(new Criteria(), $criteria);
+    }
+
+    public function testHeaders(): void
+    {
+        $builder = new CriteriaBuilder();
+        $criteria = $builder
+            ->headers(['trace' => ['traceId' => '1']])
+            ->build();
+
+        self::assertEquals(
+            new Criteria(new HeaderCriterion(['trace' => ['traceId' => '1']])),
+            $criteria,
+        );
+    }
+
+    public function testResetHeaders(): void
+    {
+        $builder = new CriteriaBuilder();
+        $criteria = $builder
+            ->headers(['trace' => ['traceId' => '1']])
+            ->headers(null)
+            ->build();
+
+        self::assertEquals(new Criteria(), $criteria);
     }
 }
