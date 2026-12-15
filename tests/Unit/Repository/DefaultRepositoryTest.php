@@ -195,7 +195,7 @@ final class DefaultRepositoryTest extends TestCase
 
     public function testSaveWrongAggregate(): void
     {
-        $store = $this->createMock(Store::class);
+        $store = $this->createStub(Store::class);
 
         $repository = new DefaultRepository(
             $store,
@@ -512,7 +512,7 @@ final class DefaultRepositoryTest extends TestCase
             ->willReturn(new ArrayStream());
 
         $snapshotStore = $this->createMock(SnapshotStore::class);
-        $snapshotStore->method('load')->with(ProfileWithSnapshot::class, $id)->willReturn($profile);
+        $snapshotStore->expects($this->once())->method('load')->with(ProfileWithSnapshot::class, $id)->willReturn($profile);
 
         $repository = new DefaultRepository(
             $store,

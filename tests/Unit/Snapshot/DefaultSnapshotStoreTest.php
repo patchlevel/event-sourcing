@@ -44,7 +44,7 @@ final class DefaultSnapshotStoreTest extends TestCase
     public function testLoad(): void
     {
         $adapter = $this->createMock(SnapshotAdapter::class);
-        $adapter->method('load')->with('profile_with_snapshot-1')->willReturn(
+        $adapter->expects($this->once())->method('load')->with('profile_with_snapshot-1')->willReturn(
             [
                 'version' => '1',
                 'payload' => ['id' => '1', 'email' => 'info@patchlevel.de', 'messages' => [], '_playhead' => 2],
@@ -80,7 +80,7 @@ final class DefaultSnapshotStoreTest extends TestCase
         $this->expectException(SnapshotVersionInvalid::class);
 
         $adapter = $this->createMock(SnapshotAdapter::class);
-        $adapter->method('load')->with('profile_with_snapshot-1')->willReturn(['id' => '1', 'email' => 'info@patchlevel.de', 'messages' => [], '_playhead' => 2]);
+        $adapter->expects($this->once())->method('load')->with('profile_with_snapshot-1')->willReturn(['id' => '1', 'email' => 'info@patchlevel.de', 'messages' => [], '_playhead' => 2]);
 
         $store = new DefaultSnapshotStore(['memory' => $adapter]);
 
@@ -92,7 +92,7 @@ final class DefaultSnapshotStoreTest extends TestCase
         $this->expectException(SnapshotVersionInvalid::class);
 
         $adapter = $this->createMock(SnapshotAdapter::class);
-        $adapter->method('load')->with('profile_with_snapshot-1')->willReturn(
+        $adapter->expects($this->once())->method('load')->with('profile_with_snapshot-1')->willReturn(
             [
                 'version' => '2',
                 'payload' => ['id' => '1', 'email' => 'info@patchlevel.de', 'messages' => [], '_playhead' => 2],
@@ -122,7 +122,7 @@ final class DefaultSnapshotStoreTest extends TestCase
 
     public function testGetAdapter(): void
     {
-        $adapter = $this->createMock(SnapshotAdapter::class);
+        $adapter = $this->createStub(SnapshotAdapter::class);
         $store = new DefaultSnapshotStore(['memory' => $adapter]);
 
         self::assertSame($adapter, $store->adapter(ProfileWithSnapshot::class));

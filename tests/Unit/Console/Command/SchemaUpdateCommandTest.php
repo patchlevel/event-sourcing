@@ -63,7 +63,7 @@ final class SchemaUpdateCommandTest extends TestCase
     public function testDryRun(): void
     {
         $schemaManager = $this->createMock(DryRunSchemaDirector::class);
-        $schemaManager->method('dryRunUpdate')->willReturn([
+        $schemaManager->expects($this->once())->method('dryRunUpdate')->willReturn([
             'update table 1;',
             'update table 2;',
             'update table 3;',
@@ -89,7 +89,7 @@ final class SchemaUpdateCommandTest extends TestCase
 
     public function testDryRunNotSupported(): void
     {
-        $schemaManager = $this->createMock(SchemaDirector::class);
+        $schemaManager = $this->createStub(SchemaDirector::class);
 
         $command = new SchemaUpdateCommand(
             $schemaManager,

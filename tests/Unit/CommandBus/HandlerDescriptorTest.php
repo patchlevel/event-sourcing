@@ -7,7 +7,6 @@ namespace Patchlevel\EventSourcing\Tests\Unit\CommandBus;
 use Patchlevel\EventSourcing\CommandBus\HandlerDescriptor;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileWithHandler;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(HandlerDescriptor::class)]
@@ -31,7 +30,6 @@ final class HandlerDescriptorTest extends TestCase
         self::assertEquals('Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileWithHandler::create', $descriptor->name());
     }
 
-    #[RequiresPhp('>= 8.2')]
     public function testAnonymousFunction(): void
     {
         $handler = static function (): void {

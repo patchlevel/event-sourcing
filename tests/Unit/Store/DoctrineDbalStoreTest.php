@@ -39,6 +39,7 @@ use Patchlevel\EventSourcing\Tests\ReturnCallback;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Email;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Header\BazHeader;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Header\FooHeader;
+use Patchlevel\EventSourcing\Tests\Unit\Fixture\PgsqlNotifyConnection;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileCreated;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileEmailChanged;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileId;
@@ -90,8 +91,8 @@ final class DoctrineDbalStoreTest extends TestCase
         $queryBuilder = new QueryBuilder($connection);
         $connection->method('createQueryBuilder')->willReturn($queryBuilder);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore(
             $connection,
@@ -144,8 +145,8 @@ final class DoctrineDbalStoreTest extends TestCase
         $queryBuilder = new QueryBuilder($connection);
         $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore(
             $connection,
@@ -203,8 +204,8 @@ final class DoctrineDbalStoreTest extends TestCase
         $queryBuilder = new QueryBuilder($connection);
         $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore($connection, $eventSerializer, $headersSerializer);
         $stream = $doctrineDbalStore->load(
@@ -254,8 +255,8 @@ final class DoctrineDbalStoreTest extends TestCase
         $queryBuilder = new QueryBuilder($connection);
         $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore($connection, $eventSerializer, $headersSerializer);
 
@@ -527,8 +528,8 @@ final class DoctrineDbalStoreTest extends TestCase
             static fn (Closure $closure): mixed => $closure(),
         );
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -572,8 +573,8 @@ final class DoctrineDbalStoreTest extends TestCase
                 static fn (Closure $closure): mixed => $closure(),
             );
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -610,8 +611,8 @@ final class DoctrineDbalStoreTest extends TestCase
         $connection->expects($this->atLeastOnce())->method('transactional')->willReturnCallback(
             static fn (Closure $closure): mixed => $closure(),
         );
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -643,8 +644,8 @@ final class DoctrineDbalStoreTest extends TestCase
             static fn (Closure $closure): mixed => $closure(),
         );
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -676,8 +677,8 @@ final class DoctrineDbalStoreTest extends TestCase
             static fn (Closure $closure): mixed => $closure(),
         );
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -711,8 +712,8 @@ final class DoctrineDbalStoreTest extends TestCase
             static fn (Closure $closure): mixed => $closure(),
         );
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -749,8 +750,8 @@ final class DoctrineDbalStoreTest extends TestCase
             static fn (Closure $closure): mixed => $closure(),
         );
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -793,8 +794,8 @@ final class DoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -838,8 +839,8 @@ final class DoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -880,8 +881,8 @@ final class DoctrineDbalStoreTest extends TestCase
             ->expects($this->never())
             ->method('transactional');
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -923,8 +924,8 @@ final class DoctrineDbalStoreTest extends TestCase
             ->expects($this->never())
             ->method('transactional');
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -968,8 +969,8 @@ final class DoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -1013,8 +1014,8 @@ final class DoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new DoctrineDbalStore(
             $connection,
@@ -1432,8 +1433,8 @@ final class DoctrineDbalStoreTest extends TestCase
         $queryBuilder = new QueryBuilder($connection);
         $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore(
             $connection,
@@ -1478,8 +1479,8 @@ final class DoctrineDbalStoreTest extends TestCase
         $queryBuilder = new QueryBuilder($connection);
         $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore(
             $connection,
@@ -1523,14 +1524,14 @@ final class DoctrineDbalStoreTest extends TestCase
                 ],
             ]);
 
-        $abstractPlatform = $this->createMock(PostgreSQLPlatform::class);
+        $abstractPlatform = $this->createStub(PostgreSQLPlatform::class);
         $connection
             ->expects($this->exactly(1))
             ->method('getDatabasePlatform')
             ->willReturn($abstractPlatform);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore(
             $connection,
@@ -1565,14 +1566,14 @@ final class DoctrineDbalStoreTest extends TestCase
                 ],
             ]);
 
-        $abstractPlatform = $this->createMock(PostgreSQLPlatform::class);
+        $abstractPlatform = $this->createStub(PostgreSQLPlatform::class);
         $connection
             ->expects($this->once())
             ->method('getDatabasePlatform')
             ->willReturn($abstractPlatform);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore(
             $connection,
@@ -1597,11 +1598,11 @@ final class DoctrineDbalStoreTest extends TestCase
         $connection->expects($this->never())->method('executeStatement')->with('DROP TRIGGER IF EXISTS notify_trigger ON eventstore;');
         $connection->expects($this->never())->method('executeStatement')->with('CREATE TRIGGER notify_trigger AFTER INSERT OR UPDATE ON eventstore FOR EACH ROW EXECUTE PROCEDURE notify_eventstore();');
 
-        $abstractPlatform = $this->createMock(AbstractPlatform::class);
+        $abstractPlatform = $this->createStub(AbstractPlatform::class);
         $connection->expects($this->once())->method('getDatabasePlatform')->willReturn($abstractPlatform);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore(
             $connection,
@@ -1611,7 +1612,7 @@ final class DoctrineDbalStoreTest extends TestCase
         $doctrineDbalStore->setupSubscription();
     }
 
-    #[RequiresPhp('>= 8.4')]
+    #[RequiresPhp('>= 8.4.0')]
     public function testWait(): void
     {
         $nativeConnection = $this->createMock(Pgsql::class);
@@ -1627,11 +1628,11 @@ final class DoctrineDbalStoreTest extends TestCase
         $connection->expects($this->once())->method('getNativeConnection')
             ->willReturn($nativeConnection);
 
-        $abstractPlatform = $this->createMock(PostgreSQLPlatform::class);
+        $abstractPlatform = $this->createStub(PostgreSQLPlatform::class);
         $connection->expects($this->once())->method('getDatabasePlatform')->willReturn($abstractPlatform);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore(
             $connection,
@@ -1642,13 +1643,10 @@ final class DoctrineDbalStoreTest extends TestCase
         $doctrineDbalStore->wait(100);
     }
 
-    #[RequiresPhp('< 8.4')]
+    #[RequiresPhp('< 8.4.0')]
     public function testWaitDeprecatedFunction(): void
     {
-        $nativeConnection = $this->getMockBuilder(PDO::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['pgsqlGetNotify'])
-            ->getMock();
+        $nativeConnection = $this->createMock(PgsqlNotifyConnection::class);
         $nativeConnection
             ->expects($this->once())
             ->method('pgsqlGetNotify')
@@ -1661,11 +1659,11 @@ final class DoctrineDbalStoreTest extends TestCase
         $connection->expects($this->once())->method('getNativeConnection')
             ->willReturn($nativeConnection);
 
-        $abstractPlatform = $this->createMock(PostgreSQLPlatform::class);
+        $abstractPlatform = $this->createStub(PostgreSQLPlatform::class);
         $connection->expects($this->once())->method('getDatabasePlatform')->willReturn($abstractPlatform);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore(
             $connection,
@@ -1680,8 +1678,8 @@ final class DoctrineDbalStoreTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('getParams')->willReturn(['dbname' => 'db']);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore(
             $connection,
@@ -1700,9 +1698,9 @@ final class DoctrineDbalStoreTest extends TestCase
 
     public function testConfigureSchema(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $connection = $this->createStub(Connection::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore(
             $connection,
@@ -1751,9 +1749,9 @@ final class DoctrineDbalStoreTest extends TestCase
 
     public function testConfigureSchemaWithStringAsAggregateIdType(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $connection = $this->createStub(Connection::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new DoctrineDbalStore(
             $connection,
@@ -1801,7 +1799,6 @@ final class DoctrineDbalStoreTest extends TestCase
         self::assertEquals($expectedSchema, $schema);
     }
 
-    #[RequiresPhp('>= 8.2')]
     public function testArchiveMessagesDifferentAggregates(): void
     {
         $recordedOn = new DateTimeImmutable();
@@ -1934,7 +1931,6 @@ final class DoctrineDbalStoreTest extends TestCase
         $singleTableStore->save($message1, $message2);
     }
 
-    #[RequiresPhp('>= 8.2')]
     public function testArchiveMessagesSameAggregate(): void
     {
         $recordedOn = new DateTimeImmutable();

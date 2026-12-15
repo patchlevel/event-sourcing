@@ -20,7 +20,7 @@ final class SyncQueryBusTest extends TestCase
         };
 
         $handlerProvider = $this->createMock(HandlerProvider::class);
-        $handlerProvider->method('handlerForQuery')->with($query::class)->willReturn([]);
+        $handlerProvider->expects($this->once())->method('handlerForQuery')->with($query::class)->willReturn([]);
 
         $queryBus = new SyncQueryBus($handlerProvider);
 
@@ -36,7 +36,7 @@ final class SyncQueryBusTest extends TestCase
         };
 
         $handlerProvider = $this->createMock(HandlerProvider::class);
-        $handlerProvider->method('handlerForQuery')->with($query::class)->willReturn([
+        $handlerProvider->expects($this->once())->method('handlerForQuery')->with($query::class)->willReturn([
             new HandlerDescriptor(static fn () => null),
             new HandlerDescriptor(static fn () => null),
         ]);
@@ -64,7 +64,7 @@ final class SyncQueryBusTest extends TestCase
         };
 
         $handlerProvider = $this->createMock(HandlerProvider::class);
-        $handlerProvider->method('handlerForQuery')->with($query::class)->willReturn([
+        $handlerProvider->expects($this->once())->method('handlerForQuery')->with($query::class)->willReturn([
             new HandlerDescriptor($handler),
         ]);
 

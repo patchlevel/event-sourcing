@@ -15,7 +15,7 @@ final class ArrayAdapterRepositoryTest extends TestCase
 {
     public function testGetAdapter(): void
     {
-        $adapter = $this->createMock(SnapshotAdapter::class);
+        $adapter = $this->createStub(SnapshotAdapter::class);
         $repository = new ArrayAdapterRepository(['memory' => $adapter]);
 
         self::assertSame($adapter, $repository->get('memory'));

@@ -18,11 +18,11 @@ final class DatabaseDropCommandTest extends TestCase
 {
     public function testMissingForce(): void
     {
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
 
         $helper = $this->createMock(DoctrineHelper::class);
-        $helper->method('copyConnectionWithoutDatabase')->with($connection)->willReturn($connection);
-        $helper->method('databaseName')->with($connection)->willReturn('test');
+        $helper->expects($this->once())->method('copyConnectionWithoutDatabase')->with($connection)->willReturn($connection);
+        $helper->expects($this->once())->method('databaseName')->with($connection)->willReturn('test');
 
         $command = new DatabaseDropCommand(
             $connection,
@@ -43,7 +43,7 @@ final class DatabaseDropCommandTest extends TestCase
 
     public function testSuccessful(): void
     {
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
 
         $helper = $this->createMock(DoctrineHelper::class);
         $helper->method('copyConnectionWithoutDatabase')->with($connection)->willReturn($connection);
@@ -70,12 +70,12 @@ final class DatabaseDropCommandTest extends TestCase
 
     public function testSkip(): void
     {
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
 
         $helper = $this->createMock(DoctrineHelper::class);
-        $helper->method('copyConnectionWithoutDatabase')->with($connection)->willReturn($connection);
-        $helper->method('databaseName')->with($connection)->willReturn('test');
-        $helper->method('hasDatabase')->with($connection, 'test')->willReturn(false);
+        $helper->expects($this->once())->method('copyConnectionWithoutDatabase')->with($connection)->willReturn($connection);
+        $helper->expects($this->once())->method('databaseName')->with($connection)->willReturn('test');
+        $helper->expects($this->once())->method('hasDatabase')->with($connection, 'test')->willReturn(false);
 
         $command = new DatabaseDropCommand(
             $connection,
@@ -96,13 +96,13 @@ final class DatabaseDropCommandTest extends TestCase
 
     public function testError(): void
     {
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
 
         $helper = $this->createMock(DoctrineHelper::class);
-        $helper->method('copyConnectionWithoutDatabase')->with($connection)->willReturn($connection);
-        $helper->method('hasDatabase')->with($connection, 'test')->willReturn(true);
-        $helper->method('databaseName')->with($connection)->willReturn('test');
-        $helper->method('dropDatabase')->with($connection, 'test')->willThrowException(new RuntimeException('error'));
+        $helper->expects($this->once())->method('copyConnectionWithoutDatabase')->with($connection)->willReturn($connection);
+        $helper->expects($this->once())->method('hasDatabase')->with($connection, 'test')->willReturn(true);
+        $helper->expects($this->once())->method('databaseName')->with($connection)->willReturn('test');
+        $helper->expects($this->once())->method('dropDatabase')->with($connection, 'test')->willThrowException(new RuntimeException('error'));
 
         $command = new DatabaseDropCommand(
             $connection,

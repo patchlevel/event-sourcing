@@ -19,8 +19,8 @@ final class DefaultRepositoryManagerTest extends TestCase
 {
     public function testGetNewRepository(): void
     {
-        $store = $this->createMock(Store::class);
-        $eventBus = $this->createMock(EventBus::class);
+        $store = $this->createStub(Store::class);
+        $eventBus = $this->createStub(EventBus::class);
 
         $repositoryManager = new DefaultRepositoryManager(
             new AggregateRootRegistry([
@@ -39,8 +39,8 @@ final class DefaultRepositoryManagerTest extends TestCase
 
     public function testSameRepository(): void
     {
-        $store = $this->createMock(Store::class);
-        $eventBus = $this->createMock(EventBus::class);
+        $store = $this->createStub(Store::class);
+        $eventBus = $this->createStub(EventBus::class);
 
         $repositoryManager = new DefaultRepositoryManager(
             new AggregateRootRegistry(['profile' => Profile::class]),
@@ -58,8 +58,8 @@ final class DefaultRepositoryManagerTest extends TestCase
     {
         $this->expectException(AggregateRootClassNotRegistered::class);
 
-        $store = $this->createMock(Store::class);
-        $eventBus = $this->createMock(EventBus::class);
+        $store = $this->createStub(Store::class);
+        $eventBus = $this->createStub(EventBus::class);
 
         $repositoryManager = new DefaultRepositoryManager(
             new AggregateRootRegistry([]),

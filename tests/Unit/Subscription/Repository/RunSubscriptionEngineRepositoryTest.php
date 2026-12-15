@@ -31,7 +31,7 @@ final class RunSubscriptionEngineRepositoryTest extends TestCase
         $defaultRepository = $this->createMock(Repository::class);
         $defaultRepository->expects($this->once())->method('load')->with($profileId)->willReturn($aggregate);
 
-        $engine = $this->createMock(SubscriptionEngine::class);
+        $engine = $this->createStub(SubscriptionEngine::class);
 
         $repository = new RunSubscriptionEngineRepository(
             $defaultRepository,
@@ -51,7 +51,7 @@ final class RunSubscriptionEngineRepositoryTest extends TestCase
         $defaultRepository = $this->createMock(Repository::class);
         $defaultRepository->expects($this->once())->method('has')->with($profileId)->willReturn(true);
 
-        $engine = $this->createMock(SubscriptionEngine::class);
+        $engine = $this->createStub(SubscriptionEngine::class);
 
         $repository = new RunSubscriptionEngineRepository(
             $defaultRepository,

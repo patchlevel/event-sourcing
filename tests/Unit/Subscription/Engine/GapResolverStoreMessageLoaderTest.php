@@ -25,7 +25,7 @@ final class GapResolverStoreMessageLoaderTest extends TestCase
     public function testEmpty(): void
     {
         $store = $this->createMock(Store::class);
-        $store->method('load')->with(new Criteria(new FromIndexCriterion(0)))->willReturn(new ArrayStream([]));
+        $store->expects($this->once())->method('load')->with(new Criteria(new FromIndexCriterion(0)))->willReturn(new ArrayStream([]));
 
         $loader = new GapResolverStoreMessageLoader($store);
 

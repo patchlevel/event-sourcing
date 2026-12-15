@@ -51,7 +51,7 @@ final class CreateAggregateHandlerTest extends TestCase
             }
         };
 
-        $repository = $this->createMock(Repository::class);
+        $repository = $this->createStub(Repository::class);
 
         $repositoryManager = $this->createMock(RepositoryManager::class);
         $repositoryManager->expects($this->atLeastOnce())->method('get')->with($class::class)

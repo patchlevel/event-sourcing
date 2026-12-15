@@ -1816,7 +1816,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         class {
         };
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
         $subscriptionStore = new DummySubscriptionStore();
 
         $engine = new DefaultSubscriptionEngine(
@@ -3006,7 +3006,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         class {
         };
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
         $subscriptionStore = new DummySubscriptionStore();
 
         $engine = new DefaultSubscriptionEngine(
@@ -3046,7 +3046,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
 
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3087,7 +3087,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
 
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3129,7 +3129,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
             ),
         ]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3164,7 +3164,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
             ),
         ]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3249,7 +3249,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
 
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3290,7 +3290,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
 
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $cleanupHandler = $this->createMock(CleanupTaskHandler::class);
         $cleanupHandler->expects($this->once())->method('supports')->with($task)->willReturn(true);
@@ -3328,7 +3328,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
 
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $cleanupHandler = $this->createMock(CleanupTaskHandler::class);
         $cleanupHandler->expects($this->once())->method('supports')->with($task)->willReturn(true);
@@ -3366,7 +3366,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
             ),
         ]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $cleanupHandler = $this->createMock(CleanupTaskHandler::class);
         $cleanupHandler->expects($this->once())->method('supports')->with($task)->willReturn(true);
@@ -3399,7 +3399,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         class {
         };
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
         $subscriptionStore = new DummySubscriptionStore();
 
         $engine = new DefaultSubscriptionEngine(
@@ -3445,7 +3445,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         );
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3478,7 +3478,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         );
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3517,7 +3517,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         );
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3563,7 +3563,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
 
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3593,7 +3593,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         );
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3679,7 +3679,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
 
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3720,7 +3720,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
 
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $cleanupHandler = $this->createMock(CleanupTaskHandler::class);
         $cleanupHandler->expects($this->once())->method('supports')->with($task)->willReturn(true);
@@ -3758,7 +3758,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
 
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $cleanupHandler = $this->createMock(CleanupTaskHandler::class);
         $cleanupHandler->expects($this->once())->method('supports')->with($task)->willReturn(true);
@@ -3796,7 +3796,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
 
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $cleanupHandler = $this->createMock(CleanupTaskHandler::class);
         $cleanupHandler->expects($this->once())->method('supports')->with($task)->willReturn(true);
@@ -3829,7 +3829,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         class {
         };
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
         $subscriptionStore = new DummySubscriptionStore();
 
         $engine = new DefaultSubscriptionEngine(
@@ -3871,7 +3871,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
             ),
         ]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3911,7 +3911,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
             ),
         ]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3950,7 +3950,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
             ),
         ]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -3989,7 +3989,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
             ),
         ]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -4073,7 +4073,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         class {
         };
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
         $subscriptionStore = new DummySubscriptionStore();
 
         $engine = new DefaultSubscriptionEngine(
@@ -4113,7 +4113,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
             ),
         ]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -4152,7 +4152,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
             ),
         ]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -4193,7 +4193,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
             ),
         ]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -4231,7 +4231,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
             ),
         ]);
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -4303,7 +4303,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         class {
         };
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
         $subscriptionStore = new DummySubscriptionStore();
 
         $engine = new DefaultSubscriptionEngine(
@@ -4362,7 +4362,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
         $retryStrategy = $this->createMock(RetryStrategy::class);
-        $retryStrategy->method('shouldRetry')->with($subscription)->willReturn(true);
+        $retryStrategy->expects($this->once())->method('shouldRetry')->with($subscription)->willReturn(true);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -4409,7 +4409,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         class {
         };
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $subscription = new Subscription(
             $subscriptionId,
@@ -4460,7 +4460,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         class {
         };
 
-        $streamableStore = $this->createMock(Store::class);
+        $streamableStore = $this->createStub(Store::class);
 
         $subscription = new Subscription(
             $subscriptionId,
@@ -4474,7 +4474,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
         $retryStrategy = $this->createMock(RetryStrategy::class);
-        $retryStrategy->method('shouldRetry')->with($subscription)->willReturn(false);
+        $retryStrategy->expects($this->once())->method('shouldRetry')->with($subscription)->willReturn(false);
 
         $engine = new DefaultSubscriptionEngine(
             $streamableStore,
@@ -4590,7 +4590,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
         ]);
 
         $streamableStore = $this->createMock(Store::class);
-        $streamableStore->method('load')->willReturn(new ArrayStream([
+        $streamableStore->expects($this->once())->method('load')->willReturn(new ArrayStream([
             new Message(new ProfileVisited(ProfileId::fromString('test'))),
         ]));
 
@@ -4632,7 +4632,7 @@ final class DefaultSubscriptionEngineTest extends TestCase
             });
 
         $engine = new DefaultSubscriptionEngine(
-            $this->createMock(Store::class),
+            $this->createStub(Store::class),
             new DummySubscriptionStore(),
             new MetadataSubscriberAccessorRepository([]),
             logger: $logger,
@@ -4670,11 +4670,11 @@ final class DefaultSubscriptionEngineTest extends TestCase
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
         $engine = new DefaultSubscriptionEngine(
-            $this->createMock(Store::class),
+            $this->createStub(Store::class),
             $subscriptionStore,
             new MetadataSubscriberAccessorRepository([$subscriber]),
             logger: new NullLogger(),
-            cleaner: $this->createMock(Cleaner::class),
+            cleaner: $this->createStub(Cleaner::class),
         );
 
         $engine->refresh();
@@ -4698,11 +4698,11 @@ final class DefaultSubscriptionEngineTest extends TestCase
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
         $engine = new DefaultSubscriptionEngine(
-            $this->createMock(Store::class),
+            $this->createStub(Store::class),
             $subscriptionStore,
             new MetadataSubscriberAccessorRepository([$subscriber]),
             logger: new NullLogger(),
-            cleaner: $this->createMock(Cleaner::class),
+            cleaner: $this->createStub(Cleaner::class),
         );
 
         $engine->refresh();
@@ -4733,11 +4733,11 @@ final class DefaultSubscriptionEngineTest extends TestCase
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
         $engine = new DefaultSubscriptionEngine(
-            $this->createMock(Store::class),
+            $this->createStub(Store::class),
             $subscriptionStore,
             new MetadataSubscriberAccessorRepository([$subscriber]),
             logger: new NullLogger(),
-            cleaner: $this->createMock(Cleaner::class),
+            cleaner: $this->createStub(Cleaner::class),
         );
 
         $engine->refresh();
@@ -4774,11 +4774,11 @@ final class DefaultSubscriptionEngineTest extends TestCase
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
         $engine = new DefaultSubscriptionEngine(
-            $this->createMock(Store::class),
+            $this->createStub(Store::class),
             $subscriptionStore,
             new MetadataSubscriberAccessorRepository([$subscriber]),
             logger: new NullLogger(),
-            cleaner: $this->createMock(Cleaner::class),
+            cleaner: $this->createStub(Cleaner::class),
         );
 
         $engine->refresh();
@@ -4816,11 +4816,11 @@ final class DefaultSubscriptionEngineTest extends TestCase
         $subscriptionStore = new DummySubscriptionStore([$subscription]);
 
         $engine = new DefaultSubscriptionEngine(
-            $this->createMock(Store::class),
+            $this->createStub(Store::class),
             $subscriptionStore,
             new MetadataSubscriberAccessorRepository([$subscriber]),
             logger: new NullLogger(),
-            cleaner: $this->createMock(Cleaner::class),
+            cleaner: $this->createStub(Cleaner::class),
         );
 
         $engine->refresh();
@@ -4863,11 +4863,11 @@ final class DefaultSubscriptionEngineTest extends TestCase
         $subscriptionStore = new DummySubscriptionStore([$subscription1, $subscription2]);
 
         $engine = new DefaultSubscriptionEngine(
-            $this->createMock(Store::class),
+            $this->createStub(Store::class),
             $subscriptionStore,
             new MetadataSubscriberAccessorRepository([$subscriber1, $subscriber2]),
             logger: new NullLogger(),
-            cleaner: $this->createMock(Cleaner::class),
+            cleaner: $this->createStub(Cleaner::class),
         );
 
         $engine->refresh(new SubscriptionEngineCriteria(['test1']));
@@ -4893,11 +4893,11 @@ final class DefaultSubscriptionEngineTest extends TestCase
         $subscriptionStore = new DummySubscriptionStore();
 
         $engine = new DefaultSubscriptionEngine(
-            $this->createMock(Store::class),
+            $this->createStub(Store::class),
             $subscriptionStore,
             new MetadataSubscriberAccessorRepository([$subscriber]),
             logger: new NullLogger(),
-            cleaner: $this->createMock(Cleaner::class),
+            cleaner: $this->createStub(Cleaner::class),
         );
 
         $engine->refresh();

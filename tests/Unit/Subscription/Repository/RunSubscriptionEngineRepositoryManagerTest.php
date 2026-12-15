@@ -17,12 +17,12 @@ final class RunSubscriptionEngineRepositoryManagerTest extends TestCase
 {
     public function testGet(): void
     {
-        $defaultRepository = $this->createMock(Repository::class);
+        $defaultRepository = $this->createStub(Repository::class);
 
         $defaultRepositoryManager = $this->createMock(RepositoryManager::class);
         $defaultRepositoryManager->expects($this->once())->method('get')->with(Profile::class)->willReturn($defaultRepository);
 
-        $engine = $this->createMock(SubscriptionEngine::class);
+        $engine = $this->createStub(SubscriptionEngine::class);
 
         $repository = new RunSubscriptionEngineRepositoryManager(
             $defaultRepositoryManager,

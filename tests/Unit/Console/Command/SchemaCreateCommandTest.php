@@ -39,7 +39,7 @@ final class SchemaCreateCommandTest extends TestCase
     public function testDryRun(): void
     {
         $schemaManager = $this->createMock(DryRunSchemaDirector::class);
-        $schemaManager->method('dryRunCreate')->willReturn([
+        $schemaManager->expects($this->once())->method('dryRunCreate')->willReturn([
             'create table 1;',
             'create table 2;',
             'create table 3;',
@@ -66,7 +66,7 @@ final class SchemaCreateCommandTest extends TestCase
 
     public function testDryRunNotSupported(): void
     {
-        $schemaManager = $this->createMock(SchemaDirector::class);
+        $schemaManager = $this->createStub(SchemaDirector::class);
 
         $command = new SchemaCreateCommand(
             $schemaManager,

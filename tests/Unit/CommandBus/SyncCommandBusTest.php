@@ -28,7 +28,7 @@ final class SyncCommandBusTest extends TestCase
         };
 
         $handlerProvider = $this->createMock(HandlerProvider::class);
-        $handlerProvider->method('handlerForCommand')->with($command::class)->willReturn([]);
+        $handlerProvider->expects($this->once())->method('handlerForCommand')->with($command::class)->willReturn([]);
 
         $commandBus = new SyncCommandBus($handlerProvider);
 
@@ -43,7 +43,7 @@ final class SyncCommandBusTest extends TestCase
         };
 
         $handlerProvider = $this->createMock(HandlerProvider::class);
-        $handlerProvider->method('handlerForCommand')->with($command::class)->willReturn([
+        $handlerProvider->expects($this->once())->method('handlerForCommand')->with($command::class)->willReturn([
             new HandlerDescriptor(static fn () => null),
             new HandlerDescriptor(static fn () => null),
         ]);
@@ -165,7 +165,7 @@ final class SyncCommandBusTest extends TestCase
         };
 
         $handlerProvider = $this->createMock(HandlerProvider::class);
-        $handlerProvider->method('handlerForCommand')->with($command::class)->willReturn([
+        $handlerProvider->expects($this->once())->method('handlerForCommand')->with($command::class)->willReturn([
             new HandlerDescriptor($handler),
         ]);
 

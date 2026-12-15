@@ -31,6 +31,7 @@ final class ChainHandlerProviderTest extends TestCase
 
         $provider1 = $this->createMock(HandlerProvider::class);
         $provider1
+            ->expects($this->once())
             ->method('handlerForCommand')
             ->with(CreateProfile::class)
             ->willReturn(
@@ -41,7 +42,7 @@ final class ChainHandlerProviderTest extends TestCase
             );
 
         $provider2 = $this->createMock(HandlerProvider::class);
-        $provider2->method('handlerForCommand')->with(CreateProfile::class)->willReturn([$handler3]);
+        $provider2->expects($this->once())->method('handlerForCommand')->with(CreateProfile::class)->willReturn([$handler3]);
 
         $chainProvider = new ChainHandlerProvider([
             $provider1,

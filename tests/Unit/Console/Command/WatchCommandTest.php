@@ -22,9 +22,9 @@ final class WatchCommandTest extends TestCase
     {
         $store = new InMemoryStore();
 
-        $serializer = $this->createMock(EventSerializer::class);
+        $serializer = $this->createStub(EventSerializer::class);
 
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $commandTest = new CommandTester(
             new WatchCommand(
@@ -52,9 +52,9 @@ final class WatchCommandTest extends TestCase
     {
         $store = new InMemoryStore();
 
-        $serializer = $this->createMock(EventSerializer::class);
+        $serializer = $this->createStub(EventSerializer::class);
 
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $commandTest = new CommandTester(
             new WatchCommand(
