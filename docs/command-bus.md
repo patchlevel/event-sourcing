@@ -96,6 +96,13 @@ final class CreateProfileHandler
     }
 }
 ```
+
+:::warning
+A command must match exactly one handler, there is no precedence for the more specific one.
+If there is a handler for the command class and another one for its interface or parent class,
+a `MultipleHandlersFound` exception is thrown.
+:::
+
 ### Aggregate Handler
 
 Another way to handle commands is to use the aggregates themselves.

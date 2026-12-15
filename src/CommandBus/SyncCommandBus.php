@@ -37,7 +37,7 @@ final class SyncCommandBus implements CommandBus
         $handlers = $this->handlerProvider->handlerForCommand($command::class);
 
         if (!is_array($handlers)) {
-            $handlers = iterator_to_array($handlers);
+            $handlers = iterator_to_array($handlers, false);
         }
 
         $count = count($handlers);
