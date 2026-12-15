@@ -15,6 +15,10 @@ use Patchlevel\EventSourcing\Message\Stream;
 use Patchlevel\EventSourcing\Subscription\Engine\Command\Boot as BootCommand;
 use Patchlevel\EventSourcing\Subscription\Engine\Command\Run as RunCommand;
 use Patchlevel\EventSourcing\Subscription\Engine\Event\OnCommand;
+use Patchlevel\EventSourcing\Subscription\Engine\Event\OnHandleMessage;
+use Patchlevel\EventSourcing\Subscription\Engine\Event\OnHandleMessageError;
+use Patchlevel\EventSourcing\Subscription\Engine\Event\OnHandleMessageSuccess;
+use Patchlevel\EventSourcing\Subscription\Engine\Event\OnSubscriptionProcessed;
 use Patchlevel\EventSourcing\Subscription\Engine\FailedMessageProcessor;
 use Patchlevel\EventSourcing\Subscription\Engine\Handler\BootHandler;
 use Patchlevel\EventSourcing\Subscription\Engine\Handler\RunHandler;
@@ -46,9 +50,11 @@ use Patchlevel\EventSourcing\Tests\Unit\Fixture\VoidBeginBatchingSubscriber;
 use Patchlevel\EventSourcing\Tests\Unit\Subscription\DummySubscriptionStore;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
 use Psr\Log\NullLogger;
 use RuntimeException;
 use stdClass;
+use Stringable;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 #[CoversClass(BatchSubscriber::class)]
@@ -873,5 +879,260 @@ final class BatchSubscriberTest extends TestCase
         self::assertSame(1, $subscriber->beginBatchCalled);
         self::assertSame(0, $subscriber->flushCalled);
         self::assertSame(1, $subscriber->rollbackCalled);
+    }
+
+    public function testOnCommandClearsBatches(): void
+    {
+        $subscriber = new BatchingSubscriber();
+        $subscription = new Subscription($subscriber::ID, Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active);
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $batchManager = new BatchManager();
+        $batchSubscriber = new BatchSubscriber(
+            $batchManager,
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            new NullLogger(),
+        );
+
+        $batchSubscriber->onHandleMessage(new OnHandleMessage($subscription, $message));
+
+        self::assertTrue($batchManager->has($subscriber::ID));
+
+        $batchSubscriber->onCommand(new OnCommand(new RunCommand()));
+
+        self::assertFalse($batchManager->has($subscriber::ID));
+    }
+
+    public function testLoggingBatchStartAndFlushAfterMessage(): void
+    {
+        $subscriber = new BatchingSubscriber(flushAfterMessages: 0);
+        $subscription = new Subscription($subscriber::ID, Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active);
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $batchSubscriber = new BatchSubscriber(
+            new BatchManager(),
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            $logger,
+        );
+
+        $batchSubscriber->onHandleMessage(new OnHandleMessage($subscription, $message));
+        $batchSubscriber->onHandleMessageSuccess(new OnHandleMessageSuccess($subscription, $message, 1));
+
+        self::assertSame(1, $subscriber->flushCalled);
+        self::assertContains(
+            ['debug', 'Subscription Engine: Subscriber "test" starts a new batch.'],
+            $logger->records,
+        );
+        self::assertContains(
+            ['debug', 'Subscription Engine: Subscriber "test" flushes the batch.'],
+            $logger->records,
+        );
+    }
+
+    public function testLoggingBeginBatchError(): void
+    {
+        $exception = new RuntimeException('ERROR');
+        $subscriber = new BatchingSubscriber(throwForBeginBatch: $exception);
+        $subscription = new Subscription($subscriber::ID, Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active);
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $batchSubscriber = new BatchSubscriber(
+            new BatchManager(),
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            $logger,
+        );
+
+        try {
+            $batchSubscriber->onHandleMessage(new OnHandleMessage($subscription, $message));
+            self::fail('the error of the begin batch method is expected');
+        } catch (RuntimeException $e) {
+            self::assertSame($exception, $e);
+        }
+
+        self::assertContains(
+            ['error', 'Subscription Engine: Subscriber "test" has an error in the begin batch method: ERROR'],
+            $logger->records,
+        );
+    }
+
+    public function testOnSubscriptionProcessedFlushesBatch(): void
+    {
+        $subscriber = new BatchingSubscriber();
+        $subscription = new Subscription($subscriber::ID, Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active);
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $batchManager = new BatchManager();
+        $batchSubscriber = new BatchSubscriber(
+            $batchManager,
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            $logger,
+        );
+
+        $batchSubscriber->onHandleMessage(new OnHandleMessage($subscription, $message));
+
+        $event = new OnSubscriptionProcessed($subscription, 5);
+        $batchSubscriber->onSubscriptionProcessed($event);
+
+        self::assertSame([], $event->errors);
+        self::assertSame(1, $subscriber->flushCalled);
+        self::assertSame(5, $subscription->position());
+        self::assertFalse($batchManager->has($subscriber::ID));
+        self::assertContains(
+            ['debug', 'Subscription Engine: Subscriber "test" flushes the batch.'],
+            $logger->records,
+        );
+    }
+
+    public function testOnSubscriptionProcessedWithFlushError(): void
+    {
+        $exception = new RuntimeException('ERROR');
+        $subscriber = new BatchingSubscriber(throwForFlush: $exception);
+        $subscription = new Subscription($subscriber::ID, Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active);
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $batchSubscriber = new BatchSubscriber(
+            new BatchManager(),
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            $logger,
+        );
+
+        $batchSubscriber->onHandleMessage(new OnHandleMessage($subscription, $message));
+
+        $event = new OnSubscriptionProcessed($subscription, 5);
+        $batchSubscriber->onSubscriptionProcessed($event);
+
+        self::assertCount(1, $event->errors);
+        self::assertSame($exception, $event->errors[0]->throwable);
+        self::assertTrue($subscription->isError());
+        self::assertContains(
+            ['error', 'Subscription Engine: Subscriber "test" has an error in the flush method: ERROR'],
+            $logger->records,
+        );
+    }
+
+    public function testOnErrorRollsBackBatch(): void
+    {
+        $subscriber = new BatchingSubscriber();
+        $subscription = new Subscription($subscriber::ID, Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active);
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $batchManager = new BatchManager();
+        $batchSubscriber = new BatchSubscriber(
+            $batchManager,
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            $logger,
+        );
+
+        $batchSubscriber->onHandleMessage(new OnHandleMessage($subscription, $message));
+        $batchSubscriber->onError(new OnHandleMessageError($subscription, new RuntimeException('ERROR'), $message, 1));
+
+        self::assertSame(1, $subscriber->rollbackCalled);
+        self::assertFalse($batchManager->has($subscriber::ID));
+        self::assertContains(
+            ['debug', 'Subscription Engine: Subscriber "test" rollback the batch.'],
+            $logger->records,
+        );
+    }
+
+    public function testOnErrorWithRollbackError(): void
+    {
+        $subscriber = new BatchingSubscriber(throwForRollback: new RuntimeException('ROLLBACK ERROR'));
+        $subscription = new Subscription($subscriber::ID, Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active);
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $batchSubscriber = new BatchSubscriber(
+            new BatchManager(),
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            $logger,
+        );
+
+        $batchSubscriber->onHandleMessage(new OnHandleMessage($subscription, $message));
+        $batchSubscriber->onError(new OnHandleMessageError($subscription, new RuntimeException('ERROR'), $message, 1));
+
+        self::assertSame(1, $subscriber->rollbackCalled);
+        self::assertContains(
+            ['error', 'Subscription Engine: Subscriber "test" has an error in the rollback batch method: ROLLBACK ERROR'],
+            $logger->records,
+        );
+    }
+
+    public function testSubscribedEvents(): void
+    {
+        self::assertSame(
+            [
+                OnCommand::class => 'onCommand',
+                OnHandleMessage::class => 'onHandleMessage',
+                OnHandleMessageSuccess::class => 'onHandleMessageSuccess',
+                OnHandleMessageError::class => 'onError',
+                OnSubscriptionProcessed::class => 'onSubscriptionProcessed',
+            ],
+            BatchSubscriber::getSubscribedEvents(),
+        );
     }
 }

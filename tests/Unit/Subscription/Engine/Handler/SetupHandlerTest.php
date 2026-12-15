@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Tests\Unit\Subscription\Engine\Handler;
 
+use Closure;
 use Patchlevel\EventSourcing\Attribute\OnFailed;
 use Patchlevel\EventSourcing\Attribute\RetryStrategy as RetryStrategyName;
 use Patchlevel\EventSourcing\Attribute\Setup;
@@ -17,6 +18,9 @@ use Patchlevel\EventSourcing\Subscription\RetryStrategy\NoRetryStrategy;
 use Patchlevel\EventSourcing\Subscription\RetryStrategy\RetryStrategyRepository;
 use Patchlevel\EventSourcing\Subscription\RunMode;
 use Patchlevel\EventSourcing\Subscription\Status;
+use Patchlevel\EventSourcing\Subscription\Store\SubscriptionCriteria;
+use Patchlevel\EventSourcing\Subscription\Store\SubscriptionStore;
+use Patchlevel\EventSourcing\Subscription\Subscriber\MetadataSubscriberAccessor;
 use Patchlevel\EventSourcing\Subscription\Subscriber\MetadataSubscriberAccessorRepository;
 use Patchlevel\EventSourcing\Subscription\Subscription;
 use Patchlevel\EventSourcing\Subscription\SubscriptionError;
@@ -24,8 +28,10 @@ use Patchlevel\EventSourcing\Subscription\ThrowableToErrorContextTransformer;
 use Patchlevel\EventSourcing\Tests\Unit\Subscription\DummySubscriptionStore;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
 use Psr\Log\NullLogger;
 use RuntimeException;
+use Stringable;
 
 #[CoversClass(SetupHandler::class)]
 final class SetupHandlerTest extends TestCase
@@ -369,5 +375,113 @@ final class SetupHandlerTest extends TestCase
         self::assertSame('Subscriber with the subscription id "test" not found.', $result->errors[0]->message);
         self::assertCount(1, $store->updatedSubscriptions);
         self::assertTrue($store->updatedSubscriptions[0]->isError());
+    }
+
+    public function testLogging(): void
+    {
+        $fromBeginning = new #[Subscriber('from_beginning', RunMode::FromBeginning)]
+        class {
+        };
+
+        $fromNow = new #[Subscriber('from_now', RunMode::FromNow)]
+        class {
+        };
+
+        $failing = new #[Subscriber('failing', RunMode::FromBeginning)]
+        class {
+            #[Setup]
+            public function create(): void
+            {
+                throw new RuntimeException('ERROR');
+            }
+        };
+
+        $messageLoader = $this->createMock(MessageLoader::class);
+        $messageLoader->expects($this->once())->method('lastIndex')->with()->willReturn(1);
+
+        $store = new DummySubscriptionStore([
+            new Subscription('from_beginning', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::New),
+            new Subscription('from_now', Subscription::DEFAULT_GROUP, RunMode::FromNow, Status::New),
+            new Subscription('failing', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::New),
+        ]);
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $handler = new SetupHandler(
+            $messageLoader,
+            new SubscriptionManager($store),
+            new MetadataSubscriberAccessorRepository([$fromBeginning, $fromNow, $failing]),
+            new RetryStrategyRepository([
+                RetryStrategyRepository::DEFAULT_STRATEGY_NAME => new ClockBasedRetryStrategy(),
+            ]),
+            $logger,
+        );
+
+        $result = $handler(new SetupCommand());
+
+        self::assertCount(1, $result->errors);
+        self::assertContains(
+            [
+                'debug',
+                'Subscription Engine: Subscriber "' . MetadataSubscriberAccessor::class . '" for "from_beginning" has been set up, set to booting.',
+            ],
+            $logger->records,
+        );
+        self::assertContains(
+            [
+                'debug',
+                'Subscription Engine: Subscriber "' . MetadataSubscriberAccessor::class . '" for "from_now" has been set up, set to active.',
+            ],
+            $logger->records,
+        );
+        self::assertContains(
+            [
+                'error',
+                'Subscription Engine: Subscriber "' . MetadataSubscriberAccessor::class . '" for "failing" has an error in the setup method: ERROR',
+            ],
+            $logger->records,
+        );
+    }
+
+    public function testWaitsForSubscriptionClaimedByAnotherWorker(): void
+    {
+        $subscription = new Subscription('test', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::New);
+        $criteria = new SubscriptionCriteria(status: [Status::New], partitions: false);
+
+        $messageLoader = $this->createMock(MessageLoader::class);
+        $messageLoader->expects($this->never())->method('lastIndex');
+
+        $store = $this->createMock(SubscriptionStore::class);
+        $store->expects($this->once())->method('find')->with($criteria)->willReturn([$subscription]);
+        $store
+            ->expects($this->once())
+            ->method('inLock')
+            ->with($this->isInstanceOf(Closure::class))
+            ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
+        $store->expects($this->once())->method('claim')->with(['test'], $criteria, true)->willReturn([]);
+        $store->expects($this->never())->method('update');
+
+        $handler = new SetupHandler(
+            $messageLoader,
+            new SubscriptionManager($store),
+            new MetadataSubscriberAccessorRepository([]),
+            new RetryStrategyRepository([
+                RetryStrategyRepository::DEFAULT_STRATEGY_NAME => new ClockBasedRetryStrategy(),
+            ]),
+            new NullLogger(),
+        );
+
+        $result = $handler(new SetupCommand());
+
+        self::assertEquals([], $result->errors);
     }
 }

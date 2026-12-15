@@ -9,6 +9,9 @@ use Patchlevel\EventSourcing\EventBus\EventBus;
 use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Message\Stream;
+use Patchlevel\EventSourcing\Message\StreamClosed;
+use Patchlevel\EventSourcing\Metadata\AggregateRoot\AggregateRootMetadata;
+use Patchlevel\EventSourcing\Metadata\AggregateRoot\Snapshot;
 use Patchlevel\EventSourcing\Metadata\Event\AttributeEventMetadataFactory;
 use Patchlevel\EventSourcing\Repository\AggregateAlreadyExists;
 use Patchlevel\EventSourcing\Repository\AggregateDetached;
@@ -47,7 +50,9 @@ use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileWithSnapshot;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileWithStream;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
 use RuntimeException;
+use Stringable;
 use Throwable;
 
 #[CoversClass(DefaultRepository::class)]
@@ -67,7 +72,18 @@ final class DefaultRepositoryTest extends TestCase
                 return $message->header(PlayheadHeader::class)->playhead === 1;
             });
 
-        $repository = new DefaultRepository($store, Profile::metadata());
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $repository = new DefaultRepository($store, Profile::metadata(), logger: $logger);
         $aggregate = Profile::createProfile(
             ProfileId::fromString('1'),
             Email::fromString('hallo@patchlevel.de'),
@@ -76,6 +92,8 @@ final class DefaultRepositoryTest extends TestCase
         $aggregate->visitProfile(ProfileId::fromString('2'));
 
         $repository->save($aggregate);
+
+        self::assertContains(['debug', 'Repository: Aggregate "profile" with the id "1" saved.'], $logger->records);
     }
 
     public function testUpdateAggregate(): void
@@ -259,7 +277,18 @@ final class DefaultRepositoryTest extends TestCase
             ->method('save')
             ->with($this->isInstanceOf(Message::class));
 
-        $repository = new DefaultRepository($store, Profile::metadata());
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $repository = new DefaultRepository($store, Profile::metadata(), logger: $logger);
 
         $aggregate = Profile::createProfile(
             ProfileId::fromString('1'),
@@ -268,7 +297,14 @@ final class DefaultRepositoryTest extends TestCase
         $aggregate->releaseEvents();
         $aggregate->visitProfile(ProfileId::fromString('2'));
 
-        $repository->save($aggregate);
+        try {
+            $repository->save($aggregate);
+        } finally {
+            self::assertContains(
+                ['error', 'Repository: Aggregate "profile" with the id "1" is unknown.'],
+                $logger->records,
+            );
+        }
     }
 
     public function testDuplicate(): void
@@ -282,14 +318,32 @@ final class DefaultRepositoryTest extends TestCase
             ->with($this->isInstanceOf(Message::class))
             ->willThrowException(new UniqueConstraintViolation());
 
-        $repository = new DefaultRepository($store, Profile::metadata());
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $repository = new DefaultRepository($store, Profile::metadata(), logger: $logger);
 
         $aggregate = Profile::createProfile(
             ProfileId::fromString('1'),
             Email::fromString('hallo@patchlevel.de'),
         );
 
-        $repository->save($aggregate);
+        try {
+            $repository->save($aggregate);
+        } finally {
+            self::assertContains(
+                ['error', 'Repository: Aggregate "' . Profile::class . '" with the id "1" already exists.'],
+                $logger->records,
+            );
+        }
     }
 
     public function testOutdated(): void
@@ -305,7 +359,18 @@ final class DefaultRepositoryTest extends TestCase
                 $this->throwException(new UniqueConstraintViolation()),
             );
 
-        $repository = new DefaultRepository($store, Profile::metadata());
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $repository = new DefaultRepository($store, Profile::metadata(), logger: $logger);
 
         $aggregate = Profile::createProfile(
             ProfileId::fromString('1'),
@@ -314,7 +379,15 @@ final class DefaultRepositoryTest extends TestCase
         $repository->save($aggregate);
 
         $aggregate->visitProfile(ProfileId::fromString('2'));
-        $repository->save($aggregate);
+
+        try {
+            $repository->save($aggregate);
+        } finally {
+            self::assertContains(
+                ['error', 'Repository: Aggregate "' . Profile::class . '" with the id "1" is outdated.'],
+                $logger->records,
+            );
+        }
     }
 
     public function testSaveAggregateWithSplitStream(): void
@@ -374,7 +447,18 @@ final class DefaultRepositoryTest extends TestCase
                     ->withHeader(new RecordedOnHeader(new DateTimeImmutable())),
             ]));
 
-        $repository = new DefaultRepository($store, Profile::metadata());
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $repository = new DefaultRepository($store, Profile::metadata(), logger: $logger);
 
         $aggregate = $repository->load(ProfileId::fromString('1'));
 
@@ -382,6 +466,10 @@ final class DefaultRepositoryTest extends TestCase
         self::assertSame(1, $aggregate->playhead());
         self::assertEquals(ProfileId::fromString('1'), $aggregate->id());
         self::assertEquals(Email::fromString('hallo@patchlevel.de'), $aggregate->email());
+        self::assertContains(
+            ['debug', 'Repository: Aggregate "profile" with the id "1" loaded from store.'],
+            $logger->records,
+        );
     }
 
     public function testLoadAggregateTwice(): void
@@ -441,9 +529,27 @@ final class DefaultRepositoryTest extends TestCase
             ))
             ->willReturn(new Stream());
 
-        $repository = new DefaultRepository($store, Profile::metadata());
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
 
-        $repository->load(ProfileId::fromString('1'));
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $repository = new DefaultRepository($store, Profile::metadata(), logger: $logger);
+
+        try {
+            $repository->load(ProfileId::fromString('1'));
+        } finally {
+            self::assertContains(
+                ['debug', 'Repository: Aggregate "profile" with the id "1" not found.'],
+                $logger->records,
+            );
+        }
     }
 
     public function testHasAggregate(): void
@@ -496,15 +602,31 @@ final class DefaultRepositoryTest extends TestCase
                 new FromPlayheadCriterion(1),
             ))
             ->willReturn(new Stream());
+        $store
+            ->expects($this->once())
+            ->method('save')
+            ->with($this->isInstanceOf(Message::class));
 
         $snapshotStore = $this->createMock(SnapshotStore::class);
         $snapshotStore->method('load')->with(ProfileWithSnapshot::class, $id)->willReturn($profile);
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
 
         $repository = new DefaultRepository(
             $store,
             ProfileWithSnapshot::metadata(),
             null,
             $snapshotStore,
+            logger: $logger,
         );
 
         $aggregate = $repository->load(ProfileId::fromString('1'));
@@ -513,6 +635,12 @@ final class DefaultRepositoryTest extends TestCase
         self::assertSame(1, $aggregate->playhead());
         self::assertEquals(ProfileId::fromString('1'), $aggregate->id());
         self::assertEquals(Email::fromString('hallo@patchlevel.de'), $aggregate->email());
+        self::assertContains(
+            ['debug', 'Repository: Aggregate "profile_with_snapshot" with the id "1" loaded from snapshot.'],
+            $logger->records,
+        );
+
+        $repository->save($aggregate);
     }
 
     public function testLoadAggregateWithSnapshotFirstTime(): void
@@ -573,11 +701,23 @@ final class DefaultRepositoryTest extends TestCase
             ->method('save')
             ->with($this->isInstanceOf(ProfileWithSnapshot::class));
 
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
         $repository = new DefaultRepository(
             $store,
             ProfileWithSnapshot::metadata(),
             null,
             $snapshotStore,
+            logger: $logger,
         );
 
         $aggregate = $repository->load(ProfileId::fromString('1'));
@@ -586,6 +726,14 @@ final class DefaultRepositoryTest extends TestCase
         self::assertSame(3, $aggregate->playhead());
         self::assertEquals(ProfileId::fromString('1'), $aggregate->id());
         self::assertEquals(Email::fromString('hallo@patchlevel.de'), $aggregate->email());
+        self::assertContains(
+            ['debug', 'Repository: Snapshot for aggregate "profile_with_snapshot" with the id "1" not found.'],
+            $logger->records,
+        );
+        self::assertContains(
+            ['debug', 'Repository: Save snapshot for aggregate "' . ProfileWithSnapshot::class . '" with the id "1".'],
+            $logger->records,
+        );
     }
 
     public function testLoadAggregateWithSnapshotAndSaveNewVersion(): void
@@ -629,6 +777,10 @@ final class DefaultRepositoryTest extends TestCase
                     ->withHeader(new PlayheadHeader(3))
                     ->withHeader(new RecordedOnHeader(new DateTimeImmutable())),
             ]));
+        $store
+            ->expects($this->once())
+            ->method('save')
+            ->with($this->isInstanceOf(Message::class));
 
         $snapshotStore = $this->createMock(SnapshotStore::class);
         $snapshotStore
@@ -655,6 +807,8 @@ final class DefaultRepositoryTest extends TestCase
         self::assertSame(4, $aggregate->playhead());
         self::assertEquals(ProfileId::fromString('1'), $aggregate->id());
         self::assertEquals(Email::fromString('hallo@patchlevel.de'), $aggregate->email());
+
+        $repository->save($aggregate);
     }
 
     public function testLoadAggregateWithoutSnapshot(): void
@@ -763,13 +917,34 @@ final class DefaultRepositoryTest extends TestCase
             ->expects($this->once())
             ->method('load')
             ->willReturn(new Stream([]));
+        $store
+            ->expects($this->once())
+            ->method('save')
+            ->with($this->isInstanceOf(Message::class));
 
-        $repository = new DefaultRepository($store, AutoInitializableProfile::metadata());
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $repository = new DefaultRepository($store, AutoInitializableProfile::metadata(), logger: $logger);
         $aggregate = $repository->load(ProfileId::fromString('1'));
 
         self::assertInstanceOf(AutoInitializableProfile::class, $aggregate);
         self::assertSame(1, $aggregate->playhead());
         self::assertEquals(ProfileId::fromString('1'), $aggregate->id());
+        self::assertContains(
+            ['debug', 'Repository: Auto initialize aggregate "auto_initializable_profile" with the id "1".'],
+            $logger->records,
+        );
+
+        $repository->save($aggregate);
     }
 
     public function testLoadInitializableAggregateWithInvalidReturn(): void
@@ -852,11 +1027,23 @@ final class DefaultRepositoryTest extends TestCase
             ->expects($this->never())
             ->method('save');
 
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
         $repository = new DefaultRepository(
             $store,
             ProfileWithSnapshot::metadata(),
             null,
             $snapshotStore,
+            logger: $logger,
         );
 
         $aggregate = $repository->load($id);
@@ -864,6 +1051,14 @@ final class DefaultRepositoryTest extends TestCase
         self::assertInstanceOf(ProfileWithSnapshot::class, $aggregate);
         self::assertSame(1, $aggregate->playhead());
         self::assertEquals(Email::fromString('hallo@patchlevel.de'), $aggregate->email());
+        self::assertContains(
+            ['error', 'Repository: Aggregate "profile_with_snapshot" with the id "1" could not be rebuild from snapshot.'],
+            $logger->records,
+        );
+        self::assertContains(
+            ['error', 'Rebuild from snapshot of aggregate "' . ProfileWithSnapshot::class . '" with the id "1" failed'],
+            $logger->records,
+        );
     }
 
     public function testLoadAggregateWithSnapshotVersionInvalid(): void
@@ -921,11 +1116,23 @@ final class DefaultRepositoryTest extends TestCase
             ->method('save')
             ->with($this->isInstanceOf(ProfileWithSnapshot::class));
 
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
         $repository = new DefaultRepository(
             $store,
             ProfileWithSnapshot::metadata(),
             null,
             $snapshotStore,
+            logger: $logger,
         );
 
         $aggregate = $repository->load(ProfileId::fromString('1'));
@@ -933,6 +1140,10 @@ final class DefaultRepositoryTest extends TestCase
         self::assertInstanceOf(ProfileWithSnapshot::class, $aggregate);
         self::assertSame(3, $aggregate->playhead());
         self::assertEquals(ProfileId::fromString('1'), $aggregate->id());
+        self::assertContains(
+            ['debug', 'Repository: Snapshot for aggregate "profile_with_snapshot" with the id "1" is invalid.'],
+            $logger->records,
+        );
     }
 
     public function testSavePlayheadMismatch(): void
@@ -958,7 +1169,18 @@ final class DefaultRepositoryTest extends TestCase
             ->expects($this->never())
             ->method('save');
 
-        $repository = new DefaultRepository($store, ProfileWithBrokenPlayhead::metadata());
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $repository = new DefaultRepository($store, ProfileWithBrokenPlayhead::metadata(), logger: $logger);
 
         $aggregate = $repository->load(ProfileId::fromString('1'));
 
@@ -968,6 +1190,219 @@ final class DefaultRepositoryTest extends TestCase
 
         $this->expectException(PlayheadMismatch::class);
 
-        $repository->save($aggregate);
+        try {
+            $repository->save($aggregate);
+        } finally {
+            self::assertContains(
+                ['error', 'Repository: Aggregate "profile_with_broken_playhead" with the id "1" has a playhead mismatch. Expected "0" but got "1".'],
+                $logger->records,
+            );
+        }
+    }
+
+    public function testLoadAggregateIgnoresSnapshotStoreWithoutSnapshotMetadata(): void
+    {
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->once())
+            ->method('load')
+            ->with(new Criteria(
+                new StreamCriterion('profile-1'),
+                new ArchivedCriterion(false),
+            ))
+            ->willReturn(new Stream([
+                Message::create(new ProfileCreated(ProfileId::fromString('1'), Email::fromString('hallo@patchlevel.de')))
+                    ->withHeader(new StreamNameHeader('profile-1'))
+                    ->withHeader(new PlayheadHeader(1))
+                    ->withHeader(new RecordedOnHeader(new DateTimeImmutable())),
+            ]));
+
+        $snapshotStore = $this->createMock(SnapshotStore::class);
+        $snapshotStore->expects($this->never())->method('load');
+        $snapshotStore->expects($this->never())->method('save');
+
+        $repository = new DefaultRepository($store, Profile::metadata(), null, $snapshotStore);
+
+        $aggregate = $repository->load(ProfileId::fromString('1'));
+
+        self::assertInstanceOf(Profile::class, $aggregate);
+        self::assertSame(1, $aggregate->playhead());
+    }
+
+    public function testLoadAggregateClosesStream(): void
+    {
+        $stream = new Stream([
+            Message::create(new ProfileCreated(ProfileId::fromString('1'), Email::fromString('hallo@patchlevel.de')))
+                ->withHeader(new StreamNameHeader('profile-1'))
+                ->withHeader(new PlayheadHeader(1))
+                ->withHeader(new RecordedOnHeader(new DateTimeImmutable())),
+        ]);
+
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->once())
+            ->method('load')
+            ->with(new Criteria(
+                new StreamCriterion('profile-1'),
+                new ArchivedCriterion(false),
+            ))
+            ->willReturn($stream);
+
+        $repository = new DefaultRepository($store, Profile::metadata());
+        $repository->load(ProfileId::fromString('1'));
+
+        $this->expectException(StreamClosed::class);
+
+        $stream->current();
+    }
+
+    public function testLoadAggregateWithSnapshotClosesStream(): void
+    {
+        $id = ProfileId::fromString('1');
+
+        $profile = ProfileWithSnapshot::createProfile(
+            $id,
+            Email::fromString('hallo@patchlevel.de'),
+        );
+
+        $stream = new Stream([
+            Message::create(new ProfileVisited(ProfileId::fromString('1')))
+                ->withHeader(new StreamNameHeader('profile_with_snapshot-1'))
+                ->withHeader(new PlayheadHeader(2))
+                ->withHeader(new RecordedOnHeader(new DateTimeImmutable())),
+        ]);
+
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->once())
+            ->method('load')
+            ->with(new Criteria(
+                new StreamCriterion('profile_with_snapshot-1'),
+                new FromPlayheadCriterion(1),
+            ))
+            ->willReturn($stream);
+
+        $snapshotStore = $this->createMock(SnapshotStore::class);
+        $snapshotStore
+            ->expects($this->once())
+            ->method('load')
+            ->with(ProfileWithSnapshot::class, $id)
+            ->willReturn($profile);
+        $snapshotStore
+            ->expects($this->never())
+            ->method('save');
+
+        $repository = new DefaultRepository(
+            $store,
+            ProfileWithSnapshot::metadata(),
+            null,
+            $snapshotStore,
+        );
+
+        $aggregate = $repository->load($id);
+
+        self::assertSame($profile, $aggregate);
+        self::assertSame(2, $aggregate->playhead());
+
+        $this->expectException(StreamClosed::class);
+
+        $stream->current();
+    }
+
+    public function testLoadAggregateSavesSnapshotWhenBatchSizeIsReached(): void
+    {
+        $id = ProfileId::fromString('1');
+
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->once())
+            ->method('load')
+            ->with(new Criteria(
+                new StreamCriterion('profile_with_snapshot-1'),
+                new ArchivedCriterion(false),
+            ))
+            ->willReturn(new Stream([
+                Message::create(new ProfileCreated(ProfileId::fromString('1'), Email::fromString('hallo@patchlevel.de')))
+                    ->withHeader(new StreamNameHeader('profile_with_snapshot-1'))
+                    ->withHeader(new PlayheadHeader(1))
+                    ->withHeader(new RecordedOnHeader(new DateTimeImmutable())),
+                Message::create(new ProfileVisited(ProfileId::fromString('1')))
+                    ->withHeader(new StreamNameHeader('profile_with_snapshot-1'))
+                    ->withHeader(new PlayheadHeader(2))
+                    ->withHeader(new RecordedOnHeader(new DateTimeImmutable())),
+            ]));
+
+        $snapshotStore = $this->createMock(SnapshotStore::class);
+        $snapshotStore
+            ->expects($this->once())
+            ->method('load')
+            ->with(ProfileWithSnapshot::class, $id)
+            ->willThrowException(new SnapshotNotFound(ProfileWithSnapshot::class, $id));
+        $snapshotStore
+            ->expects($this->once())
+            ->method('save')
+            ->with($this->isInstanceOf(ProfileWithSnapshot::class));
+
+        $repository = new DefaultRepository(
+            $store,
+            ProfileWithSnapshot::metadata(),
+            null,
+            $snapshotStore,
+        );
+
+        $aggregate = $repository->load($id);
+
+        self::assertSame(2, $aggregate->playhead());
+    }
+
+    public function testLoadAggregateSavesSnapshotWithoutBatchSize(): void
+    {
+        $id = ProfileId::fromString('1');
+        $metadata = ProfileWithSnapshot::metadata();
+
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->once())
+            ->method('load')
+            ->with(new Criteria(
+                new StreamCriterion('profile_with_snapshot-1'),
+                new ArchivedCriterion(false),
+            ))
+            ->willReturn(new Stream([
+                Message::create(new ProfileCreated(ProfileId::fromString('1'), Email::fromString('hallo@patchlevel.de')))
+                    ->withHeader(new StreamNameHeader('profile_with_snapshot-1'))
+                    ->withHeader(new PlayheadHeader(1))
+                    ->withHeader(new RecordedOnHeader(new DateTimeImmutable())),
+            ]));
+
+        $snapshotStore = $this->createMock(SnapshotStore::class);
+        $snapshotStore
+            ->expects($this->once())
+            ->method('load')
+            ->with(ProfileWithSnapshot::class, $id)
+            ->willThrowException(new SnapshotNotFound(ProfileWithSnapshot::class, $id));
+        $snapshotStore
+            ->expects($this->once())
+            ->method('save')
+            ->with($this->isInstanceOf(ProfileWithSnapshot::class));
+
+        $repository = new DefaultRepository(
+            $store,
+            new AggregateRootMetadata(
+                $metadata->className,
+                $metadata->name,
+                $metadata->idProperty,
+                $metadata->applyMethods,
+                $metadata->suppressEvents,
+                $metadata->suppressAll,
+                new Snapshot('memory'),
+            ),
+            null,
+            $snapshotStore,
+        );
+
+        $aggregate = $repository->load($id);
+
+        self::assertSame(1, $aggregate->playhead());
     }
 }

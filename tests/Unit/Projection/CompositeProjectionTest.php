@@ -135,4 +135,31 @@ final class CompositeProjectionTest extends TestCase
 
         self::assertEquals(new Query(), $composite->query());
     }
+
+    public function testApplySkipsOnlyTheProjectionWithFromAndOnlyMessagesBeforeIt(): void
+    {
+        $composite = new CompositeProjection(
+            [
+                'x' => new IncrementProjection(0, ['match']),
+                'y' => new IncrementProjection(0, ['match']),
+            ],
+            ['x' => 2],
+        );
+
+        $message = Message::create(new ProfileCreated(
+            ProfileId::fromString('test'),
+            Email::fromString('foo@example.com'),
+        ))
+            ->withHeader(new TagsHeader(['match']));
+
+        $state = $composite->initialState();
+        $state = $composite->apply($state, $message->withHeader(new IndexHeader(1)));
+
+        self::assertSame(['x' => 0, 'y' => 1], $state);
+
+        $state = $composite->apply($state, $message->withHeader(new IndexHeader(2)));
+        $state = $composite->apply($state, $message->withHeader(new IndexHeader(3)));
+
+        self::assertSame(['x' => 2, 'y' => 3], $state);
+    }
 }

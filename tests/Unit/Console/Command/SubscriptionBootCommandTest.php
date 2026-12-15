@@ -16,6 +16,7 @@ use Patchlevel\EventSourcing\Subscription\Subscription;
 use Patchlevel\EventSourcing\Tests\ReturnCallback;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
 use function file_exists;
@@ -158,5 +159,30 @@ final class SubscriptionBootCommandTest extends TestCase
 
         self::assertSame(0, $commandTester->getStatusCode());
         self::assertFalse(file_exists($file));
+    }
+
+    public function testBootDoesNotSleepWhenNotFinished(): void
+    {
+        $engine = $this->createMock(SubscriptionEngine::class);
+        $engine
+            ->expects($this->once())
+            ->method('subscriptions')
+            ->with(new SubscriptionEngineCriteria(null, null))
+            ->willReturn([new Subscription('foo')]);
+        $engine
+            ->expects($this->exactly(2))
+            ->method('execute')
+            ->with(new Boot(['foo'], null, 1000))
+            ->willReturn(new ProcessedResult(1000, false));
+
+        $commandTester = new CommandTester(new SubscriptionBootCommand($engine));
+        $commandTester->execute(
+            ['--run-limit' => 2, '--sleep' => 20],
+            ['verbosity' => OutputInterface::VERBOSITY_DEBUG],
+        );
+
+        self::assertSame(1, $commandTester->getStatusCode());
+        self::assertStringContainsString('Worker starting job run', $commandTester->getDisplay());
+        self::assertStringNotContainsString('Worker sleep for', $commandTester->getDisplay());
     }
 }

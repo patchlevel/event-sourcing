@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Tests\Unit\Subscription\Engine\Listener;
 
+use Patchlevel\EventSourcing\Attribute\Setup;
 use Patchlevel\EventSourcing\Attribute\Subscriber;
 use Patchlevel\EventSourcing\Subscription\Engine\Command\Boot;
 use Patchlevel\EventSourcing\Subscription\Engine\Command\Pause;
@@ -225,5 +226,77 @@ final class DiscoverSubscriberTest extends TestCase
         );
 
         $listener->onSubscriptions(new OnSubscriptions(new SubscriptionEngineCriteria()));
+    }
+
+    public function testSubscribedEvents(): void
+    {
+        self::assertSame(
+            [
+                OnCommand::class => ['onCommand', 64],
+                OnSubscriptions::class => 'onSubscriptions',
+            ],
+            DiscoverSubscriber::getSubscribedEvents(),
+        );
+    }
+
+    public function testFromNowSubscriberWithoutSetupStartsActiveAtTheLastIndex(): void
+    {
+        $subscriber = new #[Subscriber('test', RunMode::FromNow)]
+        class {
+        };
+
+        $messageLoader = $this->createMock(MessageLoader::class);
+        $messageLoader->expects($this->once())->method('lastIndex')->with()->willReturn(42);
+
+        $store = new DummySubscriptionStore();
+        $listener = new DiscoverSubscriber(
+            $messageLoader,
+            new SubscriptionManager($store),
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+        );
+
+        $listener->onCommand(new OnCommand(new Boot()));
+
+        $store->assertAdded(
+            new Subscription(
+                'test',
+                Subscription::DEFAULT_GROUP,
+                RunMode::FromNow,
+                Status::Active,
+                42,
+            ),
+        );
+    }
+
+    public function testFromNowSubscriberWithSetupStartsNew(): void
+    {
+        $subscriber = new #[Subscriber('test', RunMode::FromNow)]
+        class {
+            #[Setup]
+            public function setup(): void
+            {
+            }
+        };
+
+        $messageLoader = $this->createMock(MessageLoader::class);
+        $messageLoader->expects($this->never())->method('lastIndex');
+
+        $store = new DummySubscriptionStore();
+        $listener = new DiscoverSubscriber(
+            $messageLoader,
+            new SubscriptionManager($store),
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+        );
+
+        $listener->onCommand(new OnCommand(new Boot()));
+
+        $store->assertAdded(
+            new Subscription(
+                'test',
+                Subscription::DEFAULT_GROUP,
+                RunMode::FromNow,
+                Status::New,
+            ),
+        );
     }
 }

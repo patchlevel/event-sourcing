@@ -276,4 +276,12 @@ final class FailSubscriberTest extends TestCase
             ),
         );
     }
+
+    public function testSubscribedEvents(): void
+    {
+        self::assertSame(
+            [OnHandleMessageError::class => ['onHandleMessageError', -8]],
+            FailSubscriber::getSubscribedEvents(),
+        );
+    }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Tests\Unit\Subscription\Engine\Listener;
 
+use Closure;
 use Patchlevel\EventSourcing\Attribute\Subscriber;
 use Patchlevel\EventSourcing\Subscription\Engine\Command\Boot;
 use Patchlevel\EventSourcing\Subscription\Engine\Command\Run;
@@ -13,6 +14,8 @@ use Patchlevel\EventSourcing\Subscription\Engine\SubscriptionManager;
 use Patchlevel\EventSourcing\Subscription\RunMode;
 use Patchlevel\EventSourcing\Subscription\Status;
 use Patchlevel\EventSourcing\Subscription\Store\InMemorySubscriptionStore;
+use Patchlevel\EventSourcing\Subscription\Store\SubscriptionCriteria;
+use Patchlevel\EventSourcing\Subscription\Store\SubscriptionStore;
 use Patchlevel\EventSourcing\Subscription\Subscriber\MetadataSubscriberAccessorRepository;
 use Patchlevel\EventSourcing\Subscription\Subscription;
 use Patchlevel\EventSourcing\Tests\Unit\Subscription\DummySubscriptionStore;
@@ -116,5 +119,90 @@ final class DetachListenerTest extends TestCase
         foreach ($partitions as $partition) {
             self::assertSame(Status::Detached, $store->get($partition->id())->status(), $partition->id());
         }
+    }
+
+    public function testDoesNotLookForPartitionsWhenNothingIsDetached(): void
+    {
+        $store = $this->createMock(SubscriptionStore::class);
+        $store
+            ->expects($this->once())
+            ->method('find')
+            ->with(self::callback(static function (SubscriptionCriteria $criteria): bool {
+                self::assertNull($criteria->ids);
+                self::assertNull($criteria->groups);
+                self::assertSame([Status::Active, Status::Paused, Status::Finished], $criteria->status);
+                self::assertFalse($criteria->partitions);
+
+                return true;
+            }))
+            ->willReturn([]);
+        $store->expects($this->never())->method('claim');
+        $store->expects($this->never())->method('update');
+
+        $listener = new DetachListener(new SubscriptionManager($store), new MetadataSubscriberAccessorRepository([]));
+        $listener(new OnCommand(new Run()));
+    }
+
+    public function testClaimsAndUpdatesThePartitionsOfADetachedSubscription(): void
+    {
+        $main = new Subscription('test', status: Status::Active);
+        $partition = Subscription::partition($main, 'a', 0);
+
+        $findCriteria = [];
+        $claims = [];
+        $updated = [];
+
+        $store = $this->createMock(SubscriptionStore::class);
+        $store
+            ->expects($this->exactly(2))
+            ->method('find')
+            ->willReturnCallback(static function (SubscriptionCriteria $criteria) use (&$findCriteria, $main, $partition): array {
+                $findCriteria[] = $criteria;
+
+                return $criteria->partitions === true ? [$partition] : [$main];
+            });
+        $store
+            ->expects($this->exactly(2))
+            ->method('inLock')
+            ->with(self::isInstanceOf(Closure::class))
+            ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
+        $store
+            ->expects($this->exactly(2))
+            ->method('claim')
+            ->willReturnCallback(static function (array $ids, SubscriptionCriteria $criteria, bool $wait) use (&$claims, $main, $partition): array {
+                $claims[] = [$ids, $wait];
+
+                return $criteria->partitions === true ? [$partition] : [$main];
+            });
+        $store
+            ->expects($this->exactly(2))
+            ->method('update')
+            ->willReturnCallback(static function (Subscription ...$subscriptions) use (&$updated): void {
+                foreach ($subscriptions as $subscription) {
+                    $updated[] = [$subscription->id(), $subscription->status()];
+                }
+            });
+
+        $listener = new DetachListener(new SubscriptionManager($store), new MetadataSubscriberAccessorRepository([]));
+        $listener(new OnCommand(new Run()));
+
+        self::assertCount(2, $findCriteria);
+        self::assertSame(['test'], $findCriteria[1]->ids);
+        self::assertNull($findCriteria[1]->groups);
+        self::assertSame(
+            [
+                Status::New,
+                Status::Booting,
+                Status::Active,
+                Status::Paused,
+                Status::Finished,
+                Status::Error,
+                Status::Failed,
+            ],
+            $findCriteria[1]->status,
+        );
+        self::assertTrue($findCriteria[1]->partitions);
+        self::assertSame([[['test'], false], [['test#a'], true]], $claims);
+        self::assertSame([['test', Status::Detached], ['test#a', Status::Detached]], $updated);
     }
 }

@@ -18,6 +18,7 @@ use Patchlevel\EventSourcing\Subscription\Subscription;
 use Patchlevel\EventSourcing\Tests\ReturnCallback;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
 use function file_exists;
@@ -178,5 +179,89 @@ final class SubscriptionRunCommandTest extends TestCase
 
         self::assertSame(0, $commandTester->getStatusCode());
         self::assertFalse(file_exists($file));
+    }
+
+    public function testRunWaitsWithDefaultSleep(): void
+    {
+        $store = $this->createMockForIntersectionOfInterfaces([Store::class, ListenableStore::class]);
+        $store
+            ->expects($this->once())
+            ->method('wait')
+            ->with(1000);
+
+        $engine = $this->createMock(SubscriptionEngine::class);
+        $engine
+            ->expects($this->once())
+            ->method('subscriptions')
+            ->with(new SubscriptionEngineCriteria(null, null))
+            ->willReturn([new Subscription('foo')]);
+        $engine
+            ->expects($this->once())
+            ->method('execute')
+            ->with(new Run(['foo'], null, 100))
+            ->willReturn(new Result());
+
+        $commandTester = new CommandTester(new SubscriptionRunCommand($engine, $store));
+        $commandTester->execute(['--run-limit' => 1]);
+
+        self::assertSame(0, $commandTester->getStatusCode());
+    }
+
+    public function testRunDoesNotSleepWithListenableStore(): void
+    {
+        $store = $this->createMockForIntersectionOfInterfaces([Store::class, ListenableStore::class]);
+        $store
+            ->expects($this->exactly(2))
+            ->method('wait')
+            ->with(20);
+
+        $engine = $this->createMock(SubscriptionEngine::class);
+        $engine
+            ->expects($this->once())
+            ->method('subscriptions')
+            ->with(new SubscriptionEngineCriteria(null, null))
+            ->willReturn([new Subscription('foo')]);
+        $engine
+            ->expects($this->exactly(2))
+            ->method('execute')
+            ->with(new Run(['foo'], null, 100))
+            ->willReturn(new ProcessedResult(0, true));
+
+        $commandTester = new CommandTester(new SubscriptionRunCommand($engine, $store));
+        $commandTester->execute(
+            ['--run-limit' => 2, '--sleep' => 20],
+            ['verbosity' => OutputInterface::VERBOSITY_DEBUG],
+        );
+
+        self::assertSame(0, $commandTester->getStatusCode());
+        self::assertStringContainsString('Worker starting job run', $commandTester->getDisplay());
+        self::assertStringNotContainsString('Worker sleep for', $commandTester->getDisplay());
+    }
+
+    public function testRunDoesNotSleepWhenMessageLimitReached(): void
+    {
+        $store = $this->createMock(Store::class);
+
+        $engine = $this->createMock(SubscriptionEngine::class);
+        $engine
+            ->expects($this->once())
+            ->method('subscriptions')
+            ->with(new SubscriptionEngineCriteria(null, null))
+            ->willReturn([new Subscription('foo')]);
+        $engine
+            ->expects($this->exactly(2))
+            ->method('execute')
+            ->with(new Run(['foo'], null, 100))
+            ->willReturn(new ProcessedResult(100, false));
+
+        $commandTester = new CommandTester(new SubscriptionRunCommand($engine, $store));
+        $commandTester->execute(
+            ['--run-limit' => 2, '--sleep' => 20],
+            ['verbosity' => OutputInterface::VERBOSITY_DEBUG],
+        );
+
+        self::assertSame(0, $commandTester->getStatusCode());
+        self::assertStringContainsString('Worker starting job run', $commandTester->getDisplay());
+        self::assertStringNotContainsString('Worker sleep for', $commandTester->getDisplay());
     }
 }
