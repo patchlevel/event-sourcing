@@ -65,4 +65,15 @@ final class SubscriptionCollectionTest extends TestCase
 
         self::assertSame([$subscription1, $subscription2], $collection->toArray());
     }
+
+    public function testLowestPositionIsNotTheFirstOne(): void
+    {
+        $collection = new SubscriptionCollection([
+            new Subscription('foo', position: 5),
+            new Subscription('bar', position: 10),
+            new Subscription('baz', position: 3),
+        ]);
+
+        self::assertSame(3, $collection->lowestPosition());
+    }
 }

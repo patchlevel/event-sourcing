@@ -150,4 +150,25 @@ final class HandlerFinderTest extends TestCase
             $result,
         );
     }
+
+    public function testFindHandlerAfterMethodWithoutAnswerAttribute(): void
+    {
+        $class = new class () {
+            public function helper(): void
+            {
+            }
+
+            #[Answer(QueryProfile::class)]
+            public function handle(): void
+            {
+            }
+        };
+
+        $result = [...HandlerFinder::findInClass($class::class)];
+
+        self::assertEquals(
+            [new HandlerReference(QueryProfile::class, 'handle', false)],
+            $result,
+        );
+    }
 }

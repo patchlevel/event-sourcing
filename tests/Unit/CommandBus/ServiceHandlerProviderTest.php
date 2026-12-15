@@ -147,4 +147,32 @@ final class ServiceHandlerProviderTest extends TestCase
         self::assertCount(1, $result);
         self::assertEquals($class->handle(...), $result[0]->callable());
     }
+
+    public function testParameterResolverIsSkippedForHandlersWithOneParameter(): void
+    {
+        $class = new class () {
+            public CreateProfile|null $command = null;
+
+            #[Handle]
+            public function handle(CreateProfile $command): void
+            {
+                $this->command = $command;
+            }
+        };
+
+        $command = new CreateProfile(ProfileId::fromString('1'), 'info');
+
+        $parameterResolver = $this->createMock(ParameterResolver::class);
+        $parameterResolver->expects($this->never())->method('resolve');
+
+        $provider = new ServiceHandlerProvider([$class], $parameterResolver);
+
+        $result = [...$provider->handlerForCommand(CreateProfile::class)];
+
+        self::assertCount(1, $result);
+
+        ($result[0]->callable())($command);
+
+        self::assertSame($command, $class->command);
+    }
 }

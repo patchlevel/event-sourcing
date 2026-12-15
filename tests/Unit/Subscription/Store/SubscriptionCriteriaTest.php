@@ -28,5 +28,7 @@ final class SubscriptionCriteriaTest extends TestCase
         self::assertNull($criteria->ids);
         self::assertNull($criteria->groups);
         self::assertNull($criteria->status);
+        self::assertNull($criteria->partitions);
+        self::assertFalse($criteria->pendingPartitionsOnly);
     }
 }

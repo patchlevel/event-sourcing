@@ -10,6 +10,7 @@ use Patchlevel\EventSourcing\Container\ServiceCreationFailed;
 use Patchlevel\EventSourcing\Container\ServiceNotFound;
 use Patchlevel\EventSourcing\Tests\Unit\Container\Fixture\ArrayContainer;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use stdClass;
 
 final class ContainerTest extends TestCase
@@ -175,5 +176,82 @@ final class ContainerTest extends TestCase
         $container->alias('service', 'other');
 
         self::assertSame($service, $container->get('service'));
+    }
+
+    public function testFactoryExceptionIsWrapped(): void
+    {
+        $previous = new RuntimeException('boom');
+        $container = new Container(factories: [
+            'service' => static function () use ($previous): object {
+                throw $previous;
+            },
+        ]);
+
+        try {
+            $container->get('service');
+            self::fail('expected exception');
+        } catch (ServiceCreationFailed $exception) {
+            self::assertSame('Could not create service "service": boom', $exception->getMessage());
+            self::assertSame(0, $exception->getCode());
+            self::assertSame($previous, $exception->getPrevious());
+        }
+    }
+
+    public function testServiceNotFoundInFactoryIsNotWrapped(): void
+    {
+        $container = new Container(factories: [
+            'service' => static function (): object {
+                throw new ServiceNotFound('missing');
+            },
+        ]);
+
+        $this->expectException(ServiceNotFound::class);
+        $this->expectExceptionMessage('Service "missing" not found.');
+
+        $container->get('service');
+    }
+
+    public function testServiceCreationFailedInFactoryIsNotWrapped(): void
+    {
+        $container = new Container(factories: [
+            'service' => static function (): object {
+                throw new ServiceCreationFailed('dependency is broken');
+            },
+        ]);
+
+        try {
+            $container->get('service');
+            self::fail('expected exception');
+        } catch (ServiceCreationFailed $exception) {
+            self::assertSame('dependency is broken', $exception->getMessage());
+        }
+    }
+
+    public function testFailedFactoryCanBeCalledAgain(): void
+    {
+        $service = new stdClass();
+        $calls = 0;
+
+        $container = new Container(factories: [
+            'service' => static function () use ($service, &$calls): object {
+                $calls++;
+
+                if ($calls === 1) {
+                    throw new RuntimeException('boom');
+                }
+
+                return $service;
+            },
+        ]);
+
+        try {
+            $container->get('service');
+            self::fail('expected exception');
+        } catch (ServiceCreationFailed $exception) {
+            self::assertSame('Could not create service "service": boom', $exception->getMessage());
+        }
+
+        self::assertSame($service, $container->get('service'));
+        self::assertSame(2, $calls);
     }
 }

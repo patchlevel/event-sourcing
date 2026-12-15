@@ -127,4 +127,17 @@ final class AggregateHandlerProviderTest extends TestCase
         self::assertCount(1, $result);
         self::assertEquals($handler->__invoke(...), $result[0]->callable());
     }
+
+    public function testInitializeOnlyOnce(): void
+    {
+        $repositoryManager = $this->createMock(RepositoryManager::class);
+
+        $provider = new AggregateHandlerProvider(
+            new AggregateRootRegistry(['profile' => ProfileWithHandler::class]),
+            $repositoryManager,
+        );
+
+        self::assertCount(1, [...$provider->handlerForCommand(CreateProfile::class)]);
+        self::assertCount(1, [...$provider->handlerForCommand(CreateProfile::class)]);
+    }
 }

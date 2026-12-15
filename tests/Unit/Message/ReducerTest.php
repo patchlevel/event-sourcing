@@ -115,6 +115,26 @@ final class ReducerTest extends TestCase
         ], $state);
     }
 
+    public function testWhenWithMultipleHandlersForSameEvent(): void
+    {
+        $state = (new Reducer())
+            ->when(
+                ProfileCreated::class,
+                static function (Message $message, array $state): array {
+                    return [...$state, 'first'];
+                },
+            )
+            ->when(
+                ProfileCreated::class,
+                static function (Message $message, array $state): array {
+                    return [...$state, 'second'];
+                },
+            )
+            ->reduce($this->messages());
+
+        self::assertSame(['first', 'second', 'first', 'second'], $state);
+    }
+
     /** @return list<Message> */
     private function messages(): array
     {

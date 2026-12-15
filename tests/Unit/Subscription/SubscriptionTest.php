@@ -333,4 +333,11 @@ final class SubscriptionTest extends TestCase
 
         new Subscription('profile#a', partitionKey: 'b');
     }
+
+    public function testInvalidPartitionIdWithoutSeparator(): void
+    {
+        $this->expectException(InvalidPartitionId::class);
+
+        new Subscription('profile-a', partitionKey: 'a');
+    }
 }

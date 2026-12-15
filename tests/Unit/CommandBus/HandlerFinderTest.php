@@ -189,4 +189,25 @@ final class HandlerFinderTest extends TestCase
 
         self::assertSame([], $result);
     }
+
+    public function testFindHandlerAfterMethodWithoutHandleAttribute(): void
+    {
+        $class = new class () {
+            public function helper(): void
+            {
+            }
+
+            #[Handle(CreateProfile::class)]
+            public function handle(): void
+            {
+            }
+        };
+
+        $result = [...HandlerFinder::findInClass($class::class)];
+
+        self::assertEquals(
+            [new HandlerReference(CreateProfile::class, 'handle', false)],
+            $result,
+        );
+    }
 }

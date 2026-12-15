@@ -84,4 +84,22 @@ final class SchemaCreateCommandTest extends TestCase
 
         self::assertStringContainsString('[ERROR] SchemaDirector dont support dry-run', $content);
     }
+
+    public function testDryRunDoesNotCreateSchema(): void
+    {
+        $schemaManager = $this->createMock(DryRunSchemaDirector::class);
+        $schemaManager->expects($this->once())->method('dryRunCreate')->willReturn(['create table 1;']);
+        $schemaManager->expects($this->never())->method('create');
+
+        $command = new SchemaCreateCommand(
+            $schemaManager,
+        );
+
+        $output = new BufferedOutput();
+
+        $exitCode = $command->run(new ArrayInput(['--dry-run' => true]), $output);
+
+        self::assertSame(0, $exitCode);
+        self::assertStringNotContainsString('schema created', $output->fetch());
+    }
 }
