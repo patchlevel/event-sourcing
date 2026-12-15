@@ -14,7 +14,7 @@ final class FrozenClockTest extends TestCase
 {
     public function testCreateDateTimeImmutableWithFrozenClock(): void
     {
-        $current = new DateTimeImmutable();
+        $current = new DateTimeImmutable('2020-01-01 22:00:00');
         $clock = new FrozenClock($current);
 
         $new = $clock->now();
@@ -25,23 +25,19 @@ final class FrozenClockTest extends TestCase
 
     public function testSleep(): void
     {
-        $date1 = new DateTimeImmutable();
-        $clock = new FrozenClock($date1);
+        $clock = new FrozenClock(new DateTimeImmutable('2020-01-01 22:00:00'));
         $clock->sleep(1);
-        $date2 = $clock->now();
 
-        $diff = $date1->diff($date2);
-
-        self::assertSame(1, $diff->s);
+        self::assertEquals(new DateTimeImmutable('2020-01-01 22:00:01'), $clock->now());
     }
 
     public function testReFreeze(): void
     {
-        $date1 = new DateTimeImmutable();
+        $date1 = new DateTimeImmutable('2020-01-01 22:00:00');
         $clock = new FrozenClock($date1);
         $new1 = $clock->now();
 
-        $date2 = new DateTimeImmutable();
+        $date2 = new DateTimeImmutable('2020-01-02 10:30:00');
         $clock->update($date2);
         $new2 = $clock->now();
 
