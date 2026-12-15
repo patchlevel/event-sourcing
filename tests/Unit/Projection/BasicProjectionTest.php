@@ -338,6 +338,9 @@ final class BasicProjectionTest extends TestCase
         };
 
         $this->expectException(ApplyMethodDetectionError::class);
+        $this->expectExceptionMessage(
+            'The method "applyEvent" has an #[Apply] attribute with an "event" argument, but the parameter #1 is missing.',
+        );
 
         $projection->subQuery();
     }
@@ -421,6 +424,131 @@ final class BasicProjectionTest extends TestCase
         $this->expectException(ApplyMethodDetectionError::class);
 
         $projection->subQuery();
+    }
+
+    public function testMultipleCheckpointEvents(): void
+    {
+        $projection = new class extends BasicProjection {
+            public function initialState(): int
+            {
+                return 0;
+            }
+
+            /** @return list<string> */
+            protected function tagFilter(): array
+            {
+                return [];
+            }
+
+            #[Apply]
+            #[Checkpoint]
+            public function applyProfileCreated(int $state, ProfileCreated $event): int
+            {
+                return $state + 1;
+            }
+
+            #[Apply]
+            #[Checkpoint]
+            public function applyProfileVisited(int $state, ProfileVisited $event): int
+            {
+                return $state + 1;
+            }
+        };
+
+        self::assertSame([ProfileCreated::class, ProfileVisited::class], $projection->checkpointEvents());
+    }
+
+    public function testApplyWithMultipleExplicitEventClasses(): void
+    {
+        $projection = new class extends BasicProjection {
+            public function initialState(): int
+            {
+                return 0;
+            }
+
+            /** @return list<string> */
+            protected function tagFilter(): array
+            {
+                return [];
+            }
+
+            #[Apply(ProfileCreated::class)]
+            #[Apply(ProfileVisited::class)]
+            public function applyEvent(int $state, object $event): int
+            {
+                return $state + 1;
+            }
+        };
+
+        self::assertEquals(
+            new SubQuery([], [ProfileCreated::class, ProfileVisited::class]),
+            $projection->subQuery(),
+        );
+    }
+
+    public function testOverriddenEventTypeFilterIsUsedForTheSubQuery(): void
+    {
+        $projection = new class extends BasicProjection {
+            public function initialState(): int
+            {
+                return 0;
+            }
+
+            /** @return list<string> */
+            protected function tagFilter(): array
+            {
+                return [];
+            }
+
+            /** @return list<class-string> */
+            protected function eventTypeFilter(): array
+            {
+                return [ProfileVisited::class];
+            }
+
+            #[Apply]
+            public function applyProfileCreated(int $state, ProfileCreated $event): int
+            {
+                return $state + 1;
+            }
+        };
+
+        self::assertEquals(
+            new SubQuery([], [ProfileVisited::class]),
+            $projection->subQuery(),
+        );
+    }
+
+    public function testOverriddenLastEventIsEnoughIsUsedForTheSubQuery(): void
+    {
+        $projection = new class extends BasicProjection {
+            public function initialState(): int
+            {
+                return 0;
+            }
+
+            /** @return list<string> */
+            protected function tagFilter(): array
+            {
+                return [];
+            }
+
+            protected function lastEventIsEnough(): bool
+            {
+                return true;
+            }
+
+            #[Apply]
+            public function applyProfileCreated(int $state, ProfileCreated $event): int
+            {
+                return $state + 1;
+            }
+        };
+
+        self::assertEquals(
+            new SubQuery([], [ProfileCreated::class], null, true),
+            $projection->subQuery(),
+        );
     }
 
     /** @param list<string> $tags */

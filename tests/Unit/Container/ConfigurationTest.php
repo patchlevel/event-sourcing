@@ -172,6 +172,28 @@ final class ConfigurationTest extends TestCase
         self::assertSame([$decorator, 'app.message_decorator'], $config['message_decorators']);
     }
 
+    public function testTree(): void
+    {
+        $tree = Configuration::tree();
+
+        self::assertSame('Config', $tree['name'] ?? null);
+        self::assertSame('struct', $tree['kind']);
+    }
+
+    public function testDefaultValuesCanBeConfiguredExplicitly(): void
+    {
+        $config = Configuration::normalize([
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'event_bus' => ['type' => 'default'],
+            'command_bus' => ['instant_retry' => ['default_max_retries' => 1]],
+            'subscription' => ['store' => ['type' => 'dbal']],
+        ]);
+
+        self::assertSame('default', $config['event_bus']['type']);
+        self::assertSame(1, $config['command_bus']['instant_retry']['default_max_retries']);
+        self::assertSame('dbal', $config['subscription']['store']['type']);
+    }
+
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function invalidConfigurationProvider(): iterable
     {
@@ -210,6 +232,45 @@ final class ConfigurationTest extends TestCase
             'The value 0 is too small for path "event_sourcing.subscription.sync.catch_up_limit". Should be greater than or equal to 1.',
         ];
 
+        yield 'too small max retries' => [
+            [
+                'connection' => ['url' => 'sqlite3:///:memory:'],
+                'command_bus' => ['instant_retry' => ['default_max_retries' => 0]],
+            ],
+            'The value 0 is too small for path "event_sourcing.command_bus.instant_retry.default_max_retries". Should be greater than or equal to 1.',
+        ];
+
+        yield 'migration namespace is not nullable' => [
+            ['connection' => ['url' => 'sqlite3:///:memory:'], 'migration' => ['namespace' => null]],
+            'Invalid type for path "event_sourcing.migration.namespace". Expected "string", but got "null".',
+        ];
+
+        yield 'migration path is not nullable' => [
+            ['connection' => ['url' => 'sqlite3:///:memory:'], 'migration' => ['path' => null]],
+            'Invalid type for path "event_sourcing.migration.path". Expected "string", but got "null".',
+        ];
+
+        yield 'subscription table name is not nullable' => [
+            [
+                'connection' => ['url' => 'sqlite3:///:memory:'],
+                'subscription' => ['store' => ['options' => ['table_name' => null]]],
+            ],
+            'Invalid type for path "event_sourcing.subscription.store.options.table_name". Expected "string", but got "null".',
+        ];
+
+        yield 'default retry strategy is not nullable' => [
+            ['connection' => ['url' => 'sqlite3:///:memory:'], 'subscription' => ['default_retry_strategy' => null]],
+            'Invalid type for path "event_sourcing.subscription.default_retry_strategy". Expected "string", but got "null".',
+        ];
+
+        yield 'cryptography algorithm is not nullable' => [
+            [
+                'connection' => ['url' => 'sqlite3:///:memory:'],
+                'hydrator' => ['cryptography' => ['algorithm' => null]],
+            ],
+            'Invalid type for path "event_sourcing.hydrator.cryptography.algorithm". Expected "string", but got "null".',
+        ];
+
         yield 'missing required value' => [
             ['connection' => ['url' => 'sqlite3:///:memory:'], 'snapshot_stores' => ['default' => ['type' => 'psr6']]],
             'The child config "event_sourcing.snapshot_stores.default.service" must be configured.',
@@ -233,6 +294,14 @@ final class ConfigurationTest extends TestCase
         yield 'custom store without service' => [
             ['connection' => ['url' => 'sqlite3:///:memory:'], 'store' => ['type' => 'custom']],
             '"event_sourcing.store.service" is required for this type.',
+        ];
+
+        yield 'custom store to migrate to without service' => [
+            [
+                'connection' => ['url' => 'sqlite3:///:memory:'],
+                'store' => ['migrate_to_new_store' => ['type' => 'custom']],
+            ],
+            '"event_sourcing.store.migrate_to_new_store.service" is required for this type.',
         ];
 
         yield 'custom event bus without service' => [

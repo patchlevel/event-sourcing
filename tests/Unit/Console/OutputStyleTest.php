@@ -11,9 +11,11 @@ use Patchlevel\EventSourcing\Message\Serializer\HeadersSerializer;
 use Patchlevel\EventSourcing\Serializer\Encoder\Encoder;
 use Patchlevel\EventSourcing\Serializer\EventSerializer;
 use Patchlevel\EventSourcing\Serializer\SerializedEvent;
+use Patchlevel\EventSourcing\Store\ArchivedHeader;
 use Patchlevel\EventSourcing\Store\Header\PlayheadHeader;
 use Patchlevel\EventSourcing\Store\Header\RecordedOnHeader;
 use Patchlevel\EventSourcing\Store\Header\StreamNameHeader;
+use Patchlevel\EventSourcing\Store\StreamStartHeader;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Email;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Header\FooHeader;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileCreated;
@@ -209,5 +211,87 @@ final class OutputStyleTest extends TestCase
 
         self::assertStringContainsString('1) outer error', $content);
         self::assertStringContainsString('2) inner error', $content);
+    }
+
+    public function testMessageShowsStoreHeaders(): void
+    {
+        $input = new ArrayInput([]);
+        $output = new BufferedOutput();
+
+        $event = new ProfileCreated(
+            ProfileId::fromString('1'),
+            Email::fromString('foo@bar.com'),
+        );
+
+        $message = Message::create($event)
+            ->withHeader(new StreamNameHeader('profile-1'))
+            ->withHeader(new PlayheadHeader(42))
+            ->withHeader(new RecordedOnHeader(new DateTimeImmutable('2020-01-02 20:15:30')))
+            ->withHeader(new StreamStartHeader());
+
+        $eventSerializer = $this->createMock(EventSerializer::class);
+        $eventSerializer
+            ->expects($this->once())
+            ->method('serialize')
+            ->with($event, [Encoder::OPTION_PRETTY_PRINT => true])
+            ->willReturn(new SerializedEvent('profile.created', '{"id":"1","email":"foo@bar.com"}'));
+
+        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $headersSerializer->expects($this->never())->method('serialize');
+
+        $console = new OutputStyle($input, $output);
+
+        $console->message(
+            $eventSerializer,
+            $headersSerializer,
+            $message,
+        );
+
+        $content = $output->fetch();
+
+        self::assertMatchesRegularExpression('/^\s*stream\s+profile-1\s*$/m', $content);
+        self::assertMatchesRegularExpression('/^\s*playhead\s+42\s*$/m', $content);
+        self::assertMatchesRegularExpression('/^\s*recordedOn\s+2020-01-02 20:15:30\s*$/m', $content);
+        self::assertMatchesRegularExpression('/^\s*streamStart\s+yes\s*$/m', $content);
+        self::assertMatchesRegularExpression('/^\s*archived\s+no\s*$/m', $content);
+    }
+
+    public function testMessageWithoutStoreHeaders(): void
+    {
+        $input = new ArrayInput([]);
+        $output = new BufferedOutput();
+
+        $event = new ProfileCreated(
+            ProfileId::fromString('1'),
+            Email::fromString('foo@bar.com'),
+        );
+
+        $message = Message::create($event)->withHeader(new ArchivedHeader());
+
+        $eventSerializer = $this->createMock(EventSerializer::class);
+        $eventSerializer
+            ->expects($this->once())
+            ->method('serialize')
+            ->with($event, [Encoder::OPTION_PRETTY_PRINT => true])
+            ->willReturn(new SerializedEvent('profile.created', '{"id":"1","email":"foo@bar.com"}'));
+
+        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $headersSerializer->expects($this->never())->method('serialize');
+
+        $console = new OutputStyle($input, $output);
+
+        $console->message(
+            $eventSerializer,
+            $headersSerializer,
+            $message,
+        );
+
+        $content = $output->fetch();
+
+        self::assertMatchesRegularExpression('/^\s*stream\s*$/m', $content);
+        self::assertMatchesRegularExpression('/^\s*playhead\s*$/m', $content);
+        self::assertMatchesRegularExpression('/^\s*recordedOn\s*$/m', $content);
+        self::assertMatchesRegularExpression('/^\s*streamStart\s+no\s*$/m', $content);
+        self::assertMatchesRegularExpression('/^\s*archived\s+yes\s*$/m', $content);
     }
 }

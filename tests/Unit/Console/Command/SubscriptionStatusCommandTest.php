@@ -185,6 +185,91 @@ final class SubscriptionStatusCommandTest extends TestCase
         $commandTester->execute(['id' => 'bar']);
     }
 
+    public function testStatusListTable(): void
+    {
+        $main = new Subscription('profile', 'projector', RunMode::FromBeginning, Status::Active, 10);
+
+        $engine = new FakeSubscriptionEngine([
+            $main,
+            Subscription::partition($main, 'a', 5),
+            new Subscription('plain', 'projector', RunMode::FromBeginning, Status::Active, 3),
+        ]);
+
+        $engine->inbox = new InboxStats(0, 0);
+
+        $commandTester = new CommandTester(new SubscriptionStatusCommand($engine));
+        $commandTester->execute([]);
+
+        $display = $commandTester->getDisplay();
+
+        self::assertSame(0, $commandTester->getStatusCode());
+        self::assertMatchesRegularExpression(
+            '/^\s*id\s+group\s+run mode\s+position\s+status\s+partitions\s+error message\s*$/m',
+            $display,
+        );
+        self::assertMatchesRegularExpression('/^\s*profile\s+projector\s+from_beginning\s+10\s+active\s+1\s*$/m', $display);
+        self::assertMatchesRegularExpression('/^\s*plain\s+projector\s+from_beginning\s+3\s+active\s*$/m', $display);
+        self::assertStringNotContainsString('inbox', $display);
+    }
+
+    public function testStatusDetailTable(): void
+    {
+        $engine = new FakeSubscriptionEngine([
+            new Subscription(
+                'foo',
+                'projector',
+                RunMode::FromBeginning,
+                Status::Error,
+                42,
+                new SubscriptionError(
+                    'something went wrong',
+                    Status::Active,
+                    [
+                        [
+                            'namespace' => '',
+                            'short_name' => 'RuntimeException',
+                            'class' => RuntimeException::class,
+                            'message' => 'the detailed reason',
+                            'code' => 0,
+                            'file' => '/app/src/Thrower.php',
+                            'line' => 5,
+                            'trace' => [
+                                ['file' => '/app/src/Caller.php', 'line' => 123],
+                                ['function' => 'internal'],
+                            ],
+                        ],
+                    ],
+                ),
+            ),
+        ]);
+
+        $commandTester = new CommandTester(new SubscriptionStatusCommand($engine));
+        $commandTester->execute(['id' => 'foo']);
+
+        $display = $commandTester->getDisplay();
+
+        self::assertSame(0, $commandTester->getStatusCode());
+        self::assertMatchesRegularExpression('/^\s*id\s+foo\s*$/m', $display);
+        self::assertMatchesRegularExpression('/^\s*group\s+projector\s*$/m', $display);
+        self::assertMatchesRegularExpression('/^\s*run mode\s+from_beginning\s*$/m', $display);
+        self::assertMatchesRegularExpression('/^\s*position\s+42\s*$/m', $display);
+        self::assertMatchesRegularExpression('/^\s*status\s+error\s*$/m', $display);
+        self::assertMatchesRegularExpression('/^\s*error message\s+something went wrong\s*$/m', $display);
+        self::assertStringContainsString('[ERROR] the detailed reason', $display);
+        self::assertStringContainsString('/app/src/Caller.php: 123', $display);
+        self::assertStringContainsString('#unknown: #unknown', $display);
+    }
+
+    public function testIdAndGroupOptionsAcceptMultipleValues(): void
+    {
+        $definition = (new SubscriptionStatusCommand(new FakeSubscriptionEngine([])))->getDefinition();
+
+        self::assertTrue($definition->getOption('id')->isArray());
+        self::assertTrue($definition->getOption('id')->isValueRequired());
+        self::assertTrue($definition->getOption('group')->isArray());
+        self::assertTrue($definition->getOption('group')->isValueRequired());
+    }
+
     /**
      * Filters like the subscription store and records every criteria it gets.
      *

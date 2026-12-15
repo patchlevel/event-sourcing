@@ -268,4 +268,15 @@ final class QueryTest extends TestCase
             ),
         ];
     }
+
+    public function testAddKeepsAllExistingSubQueries(): void
+    {
+        $sq1 = new SubQuery(['a'], [ProfileCreated::class], 's1');
+        $sq2 = new SubQuery(['b'], [ProfileVisited::class], 's2');
+        $sq3 = new SubQuery(['c'], [ProfileVisited::class], 's3');
+
+        $query = (new Query($sq1, $sq2))->add($sq3);
+
+        self::assertSame([$sq1, $sq2, $sq3], $query->subQueries);
+    }
 }

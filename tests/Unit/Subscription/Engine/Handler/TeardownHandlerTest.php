@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Tests\Unit\Subscription\Engine\Handler;
 
+use Closure;
 use Patchlevel\EventSourcing\Attribute\Subscriber;
 use Patchlevel\EventSourcing\Attribute\Teardown;
 use Patchlevel\EventSourcing\Subscription\Cleanup\CleanupFailed;
@@ -18,13 +19,18 @@ use Patchlevel\EventSourcing\Subscription\Engine\Handler\TeardownHandler;
 use Patchlevel\EventSourcing\Subscription\Engine\SubscriptionManager;
 use Patchlevel\EventSourcing\Subscription\RunMode;
 use Patchlevel\EventSourcing\Subscription\Status;
+use Patchlevel\EventSourcing\Subscription\Store\SubscriptionCriteria;
+use Patchlevel\EventSourcing\Subscription\Store\SubscriptionStore;
+use Patchlevel\EventSourcing\Subscription\Subscriber\MetadataSubscriberAccessor;
 use Patchlevel\EventSourcing\Subscription\Subscriber\MetadataSubscriberAccessorRepository;
 use Patchlevel\EventSourcing\Subscription\Subscription;
 use Patchlevel\EventSourcing\Tests\Unit\Subscription\DummySubscriptionStore;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
 use Psr\Log\NullLogger;
 use RuntimeException;
+use Stringable;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 #[CoversClass(TeardownHandler::class)]
@@ -332,5 +338,115 @@ final class TeardownHandlerTest extends TestCase
         // the second subscription is still processed after the first one failed
         $store->assertRemoved($passing);
         self::assertSame([$passing], $this->removedSubscriptions);
+    }
+
+    public function testLogging(): void
+    {
+        $withoutTeardown = new #[Subscriber('without_teardown', RunMode::FromBeginning)]
+        class {
+        };
+
+        $withTeardown = new #[Subscriber('with_teardown', RunMode::FromBeginning)]
+        class {
+            #[Teardown]
+            public function drop(): void
+            {
+            }
+        };
+
+        $failing = new #[Subscriber('failing', RunMode::FromBeginning)]
+        class {
+            #[Teardown]
+            public function drop(): void
+            {
+                throw new RuntimeException('ERROR');
+            }
+        };
+
+        $store = new DummySubscriptionStore([
+            new Subscription('missing', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Detached),
+            new Subscription('without_teardown', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Detached),
+            new Subscription('with_teardown', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Detached),
+            new Subscription('failing', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Detached),
+        ]);
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $subscriptionManager = new SubscriptionManager($store);
+        $handler = new TeardownHandler(
+            $subscriptionManager,
+            new MetadataSubscriberAccessorRepository([$withoutTeardown, $withTeardown, $failing]),
+            new CleanupRunner($subscriptionManager, null, new NullLogger()),
+            $this->recordingDispatcher(),
+            $logger,
+        );
+
+        $result = $handler(new TeardownCommand());
+
+        self::assertCount(1, $result->errors);
+        self::assertContains(
+            ['warning', 'Subscription Engine: Subscriber for "missing" to teardown or cleanup not found, skipped.'],
+            $logger->records,
+        );
+        self::assertContains(
+            [
+                'info',
+                'Subscription Engine: Subscriber "' . MetadataSubscriberAccessor::class . '" for "without_teardown" has no teardown method and was immediately removed.',
+            ],
+            $logger->records,
+        );
+        self::assertContains(
+            [
+                'debug',
+                'Subscription Engine: For Subscriber "' . MetadataSubscriberAccessor::class . '" for "with_teardown" the teardown method has been executed and is now prepared to be removed.',
+            ],
+            $logger->records,
+        );
+        self::assertContains(['info', 'Subscription Engine: Subscription "with_teardown" removed.'], $logger->records);
+        self::assertContains(
+            [
+                'error',
+                'Subscription Engine: Subscription "' . MetadataSubscriberAccessor::class . '" for "failing" has an error in the teardown method, skipped: ERROR',
+            ],
+            $logger->records,
+        );
+    }
+
+    public function testWaitsForSubscriptionClaimedByAnotherWorker(): void
+    {
+        $subscription = new Subscription('test', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Detached);
+        $criteria = new SubscriptionCriteria(status: [Status::Detached], partitions: false);
+
+        $store = $this->createMock(SubscriptionStore::class);
+        $store->expects($this->once())->method('find')->with($criteria)->willReturn([$subscription]);
+        $store
+            ->expects($this->once())
+            ->method('inLock')
+            ->with($this->isInstanceOf(Closure::class))
+            ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
+        $store->expects($this->once())->method('claim')->with(['test'], $criteria, true)->willReturn([]);
+
+        $subscriptionManager = new SubscriptionManager($store);
+        $handler = new TeardownHandler(
+            $subscriptionManager,
+            new MetadataSubscriberAccessorRepository([]),
+            new CleanupRunner($subscriptionManager, null, new NullLogger()),
+            $this->recordingDispatcher(),
+            new NullLogger(),
+        );
+
+        $result = $handler(new TeardownCommand());
+
+        self::assertEquals([], $result->errors);
+        self::assertSame([], $this->removedSubscriptions);
     }
 }
