@@ -74,4 +74,18 @@ final class SubscriptionRemoveCommandTest extends TestCase
 
         self::assertSame(1, $commandTester->getStatusCode());
     }
+
+    public function testRemoveAbortedByDefault(): void
+    {
+        $engine = $this->createMock(SubscriptionEngine::class);
+        $engine
+            ->expects($this->never())
+            ->method('execute');
+
+        $commandTester = new CommandTester(new SubscriptionRemoveCommand($engine));
+        $commandTester->setInputs(['']);
+        $commandTester->execute([]);
+
+        self::assertSame(1, $commandTester->getStatusCode());
+    }
 }

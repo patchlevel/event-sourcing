@@ -215,7 +215,13 @@ final class FailSubscriberTest extends TestCase
             }
         };
 
-        $subscription = new Subscription('test', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active);
+        $subscription = new Subscription(
+            'test',
+            Subscription::DEFAULT_GROUP,
+            RunMode::FromBeginning,
+            Status::Active,
+            retryAttempt: 2,
+        );
         $store = new DummySubscriptionStore([$subscription]);
 
         [$listener, $subscriptionManager] = $this->createListener($store, [$subscriber]);
@@ -229,7 +235,14 @@ final class FailSubscriberTest extends TestCase
         $subscriptionManager->flush();
 
         $store->assertUpdated(
-            new Subscription('test', Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active, 1),
+            new Subscription(
+                'test',
+                Subscription::DEFAULT_GROUP,
+                RunMode::FromBeginning,
+                Status::Active,
+                1,
+                retryAttempt: 0,
+            ),
         );
     }
 

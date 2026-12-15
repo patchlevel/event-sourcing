@@ -68,4 +68,20 @@ final class UntilEventTranslatorTest extends TestCase
 
         self::assertSame([$message], $result);
     }
+
+    public function testRecordedOnEqualsUntilIsExcluded(): void
+    {
+        $translator = new UntilEventTranslator(new DateTimeImmutable('2020-02-02 00:00:00'));
+
+        $message = Message::create(
+            new ProfileCreated(
+                ProfileId::fromString('1'),
+                Email::fromString('info@patchlevel.de'),
+            ),
+        )->withHeader(new RecordedOnHeader(new DateTimeImmutable('2020-02-02 00:00:00')));
+
+        $result = $translator($message);
+
+        self::assertSame([], $result);
+    }
 }

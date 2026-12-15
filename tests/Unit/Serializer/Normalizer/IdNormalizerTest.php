@@ -112,4 +112,12 @@ final class IdNormalizerTest extends TestCase
 
         $normalizer->identifierClass();
     }
+
+    public function testConfiguredIdentifierClassIsNotReplacedByType(): void
+    {
+        $normalizer = new IdNormalizer(CustomId::class);
+        $normalizer->handleType(Type::object(ProfileId::class));
+
+        self::assertSame(CustomId::class, $normalizer->identifierClass());
+    }
 }

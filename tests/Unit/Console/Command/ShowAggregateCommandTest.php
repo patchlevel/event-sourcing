@@ -10,6 +10,7 @@ use Patchlevel\EventSourcing\Console\Command\ShowAggregateCommand;
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Message\Serializer\HeadersSerializer;
 use Patchlevel\EventSourcing\Message\Stream;
+use Patchlevel\EventSourcing\Message\StreamClosed;
 use Patchlevel\EventSourcing\Metadata\AggregateRoot\AggregateRootRegistry;
 use Patchlevel\EventSourcing\Serializer\Encoder\Encoder;
 use Patchlevel\EventSourcing\Serializer\EventSerializer;
@@ -283,5 +284,34 @@ JSON,
         self::assertStringContainsString('"visitorId": "1"', $display);
         self::assertStringContainsString('aggregate', $display);
         self::assertStringContainsString('profile', $display);
+    }
+
+    public function testStreamIsClosed(): void
+    {
+        $stream = new Stream();
+
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->once())
+            ->method('load')
+            ->with(new Criteria(new StreamCriterion('profile-test')))
+            ->willReturn($stream);
+
+        $command = new ShowAggregateCommand(
+            $store,
+            $this->createMock(EventSerializer::class),
+            $this->createMock(HeadersSerializer::class),
+            new AggregateRootRegistry(['profile' => Profile::class]),
+        );
+
+        $exitCode = $command->run(
+            new ArrayInput(['aggregate' => 'profile', 'id' => 'test']),
+            new BufferedOutput(),
+        );
+
+        self::assertSame(1, $exitCode);
+
+        $this->expectException(StreamClosed::class);
+        $stream->end();
     }
 }

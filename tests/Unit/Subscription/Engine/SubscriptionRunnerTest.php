@@ -31,6 +31,9 @@ use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileId;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileVisited;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use Psr\Log\LoggerInterface;
+use Stringable;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 use function range;
@@ -224,6 +227,219 @@ final class SubscriptionRunnerTest extends TestCase
         self::assertSame(3000, $partitions[2]->position());
     }
 
+    public function testProcessLogsSkippedUnknownSubscriber(): void
+    {
+        $loader = $this->createMock(MessageLoader::class);
+        $loader
+            ->expects($this->never())
+            ->method('load');
+
+        $subscriberRepository = $this->createMock(SubscriberAccessorRepository::class);
+        $subscriberRepository
+            ->expects($this->once())
+            ->method('get')
+            ->with('foo')
+            ->willReturn(null);
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $runner = $this->runner($loader, $subscriberRepository, logger: $logger);
+
+        $runner->process([new Subscription('foo')], null);
+
+        self::assertContains(
+            ['debug', 'Subscription Engine: Subscriber for "foo" not found, skipped.'],
+            $logger->records,
+        );
+    }
+
+    public function testProcessWithLimitLogsStartPositionAndReachedLimit(): void
+    {
+        $subscription = new Subscription('foo', runMode: RunMode::FromBeginning, status: Status::Active);
+
+        $message = Message::create(new ProfileVisited(ProfileId::fromString('1')));
+
+        $loader = $this->createMock(MessageLoader::class);
+        $loader
+            ->expects($this->once())
+            ->method('load')
+            ->with(null, [$subscription])
+            ->willReturn(new Stream([1 => $message, 2 => $message]));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $runner = $this->runner($loader, $this->subscriberRepository(), logger: $logger);
+
+        $runner->process([$subscription], 1);
+
+        self::assertContains(
+            ['debug', 'Subscription Engine: Event stream is processed from position beginning.'],
+            $logger->records,
+        );
+        self::assertContains(
+            ['info', 'Subscription Engine: Message limit (1) reached, finish processing.'],
+            $logger->records,
+        );
+    }
+
+    public function testProcessLogsFinishedRunOnceSubscription(): void
+    {
+        $subscription = new Subscription('foo', runMode: RunMode::Once, status: Status::Active);
+
+        $message = Message::create(new ProfileVisited(ProfileId::fromString('1')));
+
+        $loader = $this->createMock(MessageLoader::class);
+        $loader
+            ->expects($this->once())
+            ->method('load')
+            ->with(null, [$subscription])
+            ->willReturn(new Stream([1 => $message]));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $runner = $this->runner($loader, $this->subscriberRepository(), logger: $logger);
+
+        $runner->process([$subscription], null);
+
+        self::assertContains(
+            ['info', 'Subscription Engine: Subscription "foo" run only once and has been set to finished.'],
+            $logger->records,
+        );
+    }
+
+    public function testProcessBootLogsFinishedRunOnceSubscription(): void
+    {
+        $subscription = new Subscription('foo', runMode: RunMode::Once, status: Status::Booting);
+
+        $message = Message::create(new ProfileVisited(ProfileId::fromString('1')));
+
+        $loader = $this->createMock(MessageLoader::class);
+        $loader
+            ->expects($this->once())
+            ->method('load')
+            ->with(null, [$subscription])
+            ->willReturn(new Stream([1 => $message]));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $runner = $this->runner($loader, $this->subscriberRepository(), logger: $logger);
+
+        $runner->process([$subscription], null, true);
+
+        self::assertContains(
+            ['info', 'Subscription Engine: Subscription "foo" run only once and has been set to finished.'],
+            $logger->records,
+        );
+    }
+
+    public function testProcessBootLogsActivatedSubscription(): void
+    {
+        $subscription = new Subscription('foo', runMode: RunMode::FromBeginning, status: Status::Booting);
+
+        $message = Message::create(new ProfileVisited(ProfileId::fromString('1')));
+
+        $loader = $this->createMock(MessageLoader::class);
+        $loader
+            ->expects($this->once())
+            ->method('load')
+            ->with(null, [$subscription])
+            ->willReturn(new Stream([1 => $message]));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $runner = $this->runner($loader, $this->subscriberRepository(), logger: $logger);
+
+        $runner->process([$subscription], null, true);
+
+        self::assertContains(
+            ['info', 'Subscription Engine: Subscription "foo" has been set to active after booting.'],
+            $logger->records,
+        );
+    }
+
+    public function testPartitionLogsTheNumberOfLoadedInboxMessages(): void
+    {
+        $main = new Subscription('foo', status: Status::Active, position: 2);
+        $partition = Subscription::partition($main, 'a', 0);
+
+        $store = new InMemorySubscriptionStore([$main, $partition]);
+        $store->addToInbox([$partition->id() => [1, 2]]);
+
+        $message = Message::create(new ProfileVisited(ProfileId::fromString('1')));
+
+        $loader = $this->createMock(IndexMessageLoader::class);
+        $loader
+            ->expects($this->once())
+            ->method('loadIndices')
+            ->with([1, 2])
+            ->willReturn(new Stream([1 => $message, 2 => $message]));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $runner = $this->runner($loader, $this->subscriberRepository(), $store, logger: $logger);
+
+        $runner->process([$partition], null);
+
+        self::assertContains(
+            ['debug', 'Subscription Engine: 2 messages of the inbox are processed.'],
+            $logger->records,
+        );
+    }
+
     public function testStoppedSubscriptionDoesNotProcessTheFollowingMessages(): void
     {
         $subscriber = new #[Subscriber('foo', RunMode::FromBeginning)]
@@ -303,6 +519,7 @@ final class SubscriptionRunnerTest extends TestCase
         SubscriberAccessorRepository $subscriberRepository,
         SubscriptionStore|null $store = null,
         EventDispatcher $eventDispatcher = new EventDispatcher(),
+        LoggerInterface|null $logger = null,
     ): SubscriptionRunner {
         return new SubscriptionRunner(
             $loader,
@@ -310,6 +527,7 @@ final class SubscriptionRunnerTest extends TestCase
             $subscriberRepository,
             new MessageProcessor($subscriberRepository, $eventDispatcher),
             $eventDispatcher,
+            $logger,
         );
     }
 

@@ -247,4 +247,27 @@ final class DefaultHeadersSerializerTest extends TestCase
         self::assertEquals([new FooHeader('bar')], $headers);
         self::assertSame('{"foo":{"data":"bar"}}', $serializer->serialize($headers));
     }
+
+    public function testSerializeHeaderAfterMissingHeaders(): void
+    {
+        $serializer = new DefaultHeadersSerializer(
+            (new AttributeMessageHeaderRegistryFactory())->create([
+                __DIR__ . '/../../Fixture',
+            ]),
+            new StackHydrator(),
+            new JsonEncoder(),
+        );
+
+        $content = $serializer->serialize([
+            new MissingHeaders([
+                'removed' => ['foo' => 'bar'],
+            ]),
+            new StreamNameHeader('profile-1'),
+        ]);
+
+        self::assertEquals(
+            '{"removed":{"foo":"bar"},"streamName":{"streamName":"profile-1"}}',
+            $content,
+        );
+    }
 }

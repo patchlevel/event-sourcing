@@ -182,7 +182,7 @@ final class AttributeEventTagExtractorTest extends TestCase
     {
         $extractor = new AttributeEventTagExtractor();
 
-        $event = new class (['1', 2, new CustomId('3'), null, '1']) {
+        $event = new class (['1', 2, new CustomId('3'), null, '1', '4']) {
             /** @param list<string|int|CustomId|null> $productIds */
             public function __construct(
                 #[EventTag(prefix: 'product')]
@@ -193,7 +193,7 @@ final class AttributeEventTagExtractorTest extends TestCase
 
         $tags = $extractor->extract($event);
 
-        self::assertSame(['product:1', 'product:2', 'product:3'], $tags);
+        self::assertSame(['product:1', 'product:2', 'product:3', 'product:4'], $tags);
     }
 
     public function testExtractArrayWithHash(): void

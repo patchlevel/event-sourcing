@@ -131,4 +131,20 @@ final class RecalculatePlayheadTranslatorTest extends TestCase
 
         self::assertSame([$message], $result);
     }
+
+    public function testPassthroughWithStreamNameHeaderOnly(): void
+    {
+        $translator = new RecalculatePlayheadTranslator();
+
+        $message = Message::create(
+            new ProfileCreated(
+                ProfileId::fromString('1'),
+                Email::fromString('hallo@patchlevel.de'),
+            ),
+        )->withHeader(new StreamNameHeader('profile'));
+
+        $result = $translator($message);
+
+        self::assertSame([$message], $result);
+    }
 }

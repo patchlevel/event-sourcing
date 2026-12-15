@@ -12,6 +12,8 @@ use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileId;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
+use function str_repeat;
+
 #[CoversClass(JsonEncoder::class)]
 final class JsonEncoderTest extends TestCase
 {
@@ -90,5 +92,19 @@ final class JsonEncoderTest extends TestCase
         $this->expectException(DecodeNotPossible::class);
 
         $this->encoder->decode('');
+    }
+
+    public function testDecodeMaxDepth(): void
+    {
+        $data = $this->encoder->decode(str_repeat('{"a":', 510) . '{}' . str_repeat('}', 510));
+
+        self::assertArrayHasKey('a', $data);
+    }
+
+    public function testDecodeMaxDepthExceeded(): void
+    {
+        $this->expectException(DecodeNotPossible::class);
+
+        $this->encoder->decode(str_repeat('{"a":', 511) . '{}' . str_repeat('}', 511));
     }
 }

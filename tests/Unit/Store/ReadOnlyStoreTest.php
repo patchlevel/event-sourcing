@@ -12,6 +12,9 @@ use Patchlevel\EventSourcing\Store\Store;
 use Patchlevel\EventSourcing\Store\StoreIsReadOnly;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use Stringable;
+use Throwable;
 
 #[CoversClass(ReadOnlyStore::class)]
 final class ReadOnlyStoreTest extends TestCase
@@ -99,5 +102,52 @@ final class ReadOnlyStoreTest extends TestCase
         $store = new ReadOnlyStore($parentStore);
         $this->expectException(StoreIsReadOnly::class);
         $store->archive($criteria);
+    }
+
+    public function testLoadWithDefaults(): void
+    {
+        $stream = new Stream();
+
+        $parentStore = $this->createMock(Store::class);
+        $parentStore->expects($this->once())->method('load')->with(null, null, null, false)->willReturn($stream);
+
+        $store = new ReadOnlyStore($parentStore);
+
+        self::assertSame($stream, $store->load());
+    }
+
+    public function testSaveLogsMessage(): void
+    {
+        $message = new Message(new class () {
+        });
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string, mixed[]}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message, $context];
+            }
+        };
+
+        $parentStore = $this->createMock(Store::class);
+        $parentStore->expects($this->never())->method('save');
+
+        $store = new ReadOnlyStore($parentStore, $logger);
+
+        $exception = null;
+
+        try {
+            $store->save($message);
+        } catch (Throwable $exception) {
+        }
+
+        self::assertInstanceOf(StoreIsReadOnly::class, $exception);
+        self::assertContains(
+            ['info', 'tried to save message in read only store', ['message' => $message]],
+            $logger->records,
+        );
     }
 }

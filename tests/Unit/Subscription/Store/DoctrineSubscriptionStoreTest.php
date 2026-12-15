@@ -250,6 +250,39 @@ final class DoctrineSubscriptionStoreTest extends TestCase
         self::assertSame([], $store->find(new SubscriptionCriteria(['foo'], ['default'], [Status::Active])));
     }
 
+    public function testFindPendingPartitions(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->atLeastOnce())
+            ->method('getDatabasePlatform')
+            ->willReturn(new SQLitePlatform());
+        $connection
+            ->expects($this->once())
+            ->method('createQueryBuilder')
+            ->willReturnCallback(
+                static fn (): QueryBuilder => new QueryBuilder($connection),
+            );
+        $result = $this->createMock(Result::class);
+        $result
+            ->expects($this->once())
+            ->method('fetchAllAssociative')
+            ->willReturn([]);
+        $connection
+            ->expects($this->once())
+            ->method('executeQuery')
+            ->with(
+                'SELECT subscriptions.id, subscriptions.group_name, subscriptions.run_mode, subscriptions.position, subscriptions.status, subscriptions.error_message, subscriptions.error_previous_status, subscriptions.retry_attempt, subscriptions.last_saved_at, subscriptions.subscriber_id, subscriptions.partition_key, CASE WHEN subscriptions.error_context IS NULL THEN 0 ELSE 1 END AS has_error_context, CASE WHEN subscriptions.cleanup_tasks IS NULL THEN 0 ELSE 1 END AS has_cleanup_tasks FROM subscriptions INNER JOIN (SELECT subscription_id, MAX(message_index) AS last_index FROM subscriptions_inbox GROUP BY subscription_id) pending ON pending.subscription_id = subscriptions.id AND pending.last_index > subscriptions.position WHERE (partition_key IS NOT NULL) AND (partition_key IS NOT NULL) ORDER BY subscriptions.id',
+                [],
+                $this->isArray(),
+            )
+            ->willReturn($result);
+
+        $store = new DoctrineSubscriptionStore($connection);
+
+        self::assertSame([], $store->find(new SubscriptionCriteria(partitions: true, pendingPartitionsOnly: true)));
+    }
+
     public function testClaim(): void
     {
         $connection = $this->createMock(Connection::class);

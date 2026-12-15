@@ -43,4 +43,14 @@ final class Psr16SnapshotAdapterTest extends TestCase
         $store = new Psr16SnapshotAdapter($cache);
         $store->load('key');
     }
+
+    public function testLoadSnapshotWithMultipleEntries(): void
+    {
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->expects($this->once())->method('get')->with('key')->willReturn(['foo' => 'bar', 'baz' => 'qux']);
+
+        $store = new Psr16SnapshotAdapter($cache);
+
+        self::assertSame(['foo' => 'bar', 'baz' => 'qux'], $store->load('key'));
+    }
 }
