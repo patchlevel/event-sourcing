@@ -219,12 +219,10 @@ final class ContainerTest extends TestCase
             },
         ]);
 
-        try {
-            $container->get('service');
-            self::fail('expected exception');
-        } catch (ServiceCreationFailed $exception) {
-            self::assertSame('dependency is broken', $exception->getMessage());
-        }
+        $this->expectException(ServiceCreationFailed::class);
+        $this->expectExceptionMessageMatches('/^dependency is broken$/');
+
+        $container->get('service');
     }
 
     public function testFailedFactoryCanBeCalledAgain(): void
