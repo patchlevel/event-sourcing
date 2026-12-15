@@ -26,7 +26,7 @@ final class Psr16SnapshotAdapterTest extends TestCase
     public function testLoadSnapshot(): void
     {
         $cache = $this->createMock(CacheInterface::class);
-        $cache->method('get')->with('key')->willReturn(['foo' => 'bar']);
+        $cache->expects($this->once())->method('get')->with('key')->willReturn(['foo' => 'bar']);
 
         $store = new Psr16SnapshotAdapter($cache);
 
@@ -38,7 +38,7 @@ final class Psr16SnapshotAdapterTest extends TestCase
         $this->expectException(SnapshotNotFound::class);
 
         $cache = $this->createMock(CacheInterface::class);
-        $cache->method('get')->with('key')->willReturn(null);
+        $cache->expects($this->once())->method('get')->with('key')->willReturn(null);
 
         $store = new Psr16SnapshotAdapter($cache);
         $store->load('key');

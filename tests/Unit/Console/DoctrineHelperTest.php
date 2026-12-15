@@ -20,7 +20,7 @@ final class DoctrineHelperTest extends TestCase
         $helper = new DoctrineHelper();
 
         $connection = $this->createMock(Connection::class);
-        $connection->method('getParams')->willReturn(['path' => 'test']);
+        $connection->expects($this->once())->method('getParams')->willReturn(['path' => 'test']);
 
         self::assertSame('test', $helper->databaseName($connection));
     }
@@ -30,7 +30,7 @@ final class DoctrineHelperTest extends TestCase
         $helper = new DoctrineHelper();
 
         $connection = $this->createMock(Connection::class);
-        $connection->method('getParams')->willReturn(['dbname' => 'test']);
+        $connection->expects($this->once())->method('getParams')->willReturn(['dbname' => 'test']);
 
         self::assertSame('test', $helper->databaseName($connection));
     }
@@ -42,7 +42,7 @@ final class DoctrineHelperTest extends TestCase
         $helper = new DoctrineHelper();
 
         $connection = $this->createMock(Connection::class);
-        $connection->method('getParams')->willReturn([]);
+        $connection->expects($this->once())->method('getParams')->willReturn([]);
 
         $helper->databaseName($connection);
     }
@@ -52,10 +52,10 @@ final class DoctrineHelperTest extends TestCase
         $helper = new DoctrineHelper();
 
         $schemaManager = $this->createMock(AbstractSchemaManager::class);
-        $schemaManager->method('listDatabases')->willReturn(['test']);
+        $schemaManager->expects($this->once())->method('listDatabases')->willReturn(['test']);
 
         $connection = $this->createMock(Connection::class);
-        $connection->method('createSchemaManager')->willReturn($schemaManager);
+        $connection->expects($this->once())->method('createSchemaManager')->willReturn($schemaManager);
 
         self::assertSame(true, $helper->hasDatabase($connection, 'test'));
     }
@@ -68,8 +68,8 @@ final class DoctrineHelperTest extends TestCase
         $schemaManager->expects($this->atLeastOnce())->method('createDatabase')->with('`test`');
 
         $connection = $this->createMock(Connection::class);
-        $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
-        $connection->method('createSchemaManager')->willReturn($schemaManager);
+        $connection->expects($this->once())->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
+        $connection->expects($this->once())->method('createSchemaManager')->willReturn($schemaManager);
 
         $helper->createDatabase($connection, 'test');
     }
@@ -82,8 +82,8 @@ final class DoctrineHelperTest extends TestCase
         $schemaManager->expects($this->atLeastOnce())->method('dropDatabase')->with('`test`');
 
         $connection = $this->createMock(Connection::class);
-        $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
-        $connection->method('createSchemaManager')->willReturn($schemaManager);
+        $connection->expects($this->once())->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
+        $connection->expects($this->once())->method('createSchemaManager')->willReturn($schemaManager);
 
         $helper->dropDatabase($connection, 'test');
     }

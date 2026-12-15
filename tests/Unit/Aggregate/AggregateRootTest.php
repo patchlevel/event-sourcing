@@ -29,13 +29,14 @@ use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileInvalid;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileWithBrokenId;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileWithSuppressAll;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(BasicAggregateRoot::class)]
-#[CoversClass(AggregateRootBehaviour::class)]
-#[CoversClass(AggregateRootAttributeBehaviour::class)]
-#[CoversClass(AggregateRootMetadataAwareBehaviour::class)]
+#[CoversTrait(AggregateRootBehaviour::class)]
+#[CoversTrait(AggregateRootAttributeBehaviour::class)]
+#[CoversTrait(AggregateRootMetadataAwareBehaviour::class)]
 final class AggregateRootTest extends TestCase
 {
     public function testApplyMethod(): void

@@ -24,7 +24,7 @@ final class AggregateHandlerProviderTest extends TestCase
 {
     public function testEmpty(): void
     {
-        $repositoryManager = $this->createMock(RepositoryManager::class);
+        $repositoryManager = $this->createStub(RepositoryManager::class);
 
         $provider = new AggregateHandlerProvider(
             new AggregateRootRegistry([]),
@@ -38,7 +38,7 @@ final class AggregateHandlerProviderTest extends TestCase
 
     public function testGetCreateHandler(): void
     {
-        $repositoryManager = $this->createMock(RepositoryManager::class);
+        $repositoryManager = $this->createStub(RepositoryManager::class);
 
         $provider = new AggregateHandlerProvider(
             new AggregateRootRegistry(['profile' => ProfileWithHandler::class]),
@@ -60,7 +60,7 @@ final class AggregateHandlerProviderTest extends TestCase
 
     public function testGetUpdateHandler(): void
     {
-        $repositoryManager = $this->createMock(RepositoryManager::class);
+        $repositoryManager = $this->createStub(RepositoryManager::class);
 
         $provider = new AggregateHandlerProvider(
             new AggregateRootRegistry(['profile' => ProfileWithHandler::class]),
@@ -72,7 +72,7 @@ final class AggregateHandlerProviderTest extends TestCase
         $handler = new UpdateAggregateHandler(
             $repositoryManager,
             ProfileWithHandler::class,
-            'updateName',
+            'changeName',
             new DefaultParameterResolver(),
         );
 
@@ -82,7 +82,7 @@ final class AggregateHandlerProviderTest extends TestCase
 
     public function testGetHandlerByInterface(): void
     {
-        $repositoryManager = $this->createMock(RepositoryManager::class);
+        $repositoryManager = $this->createStub(RepositoryManager::class);
         $command = new class () implements SomeCommand {
         };
 
@@ -106,7 +106,7 @@ final class AggregateHandlerProviderTest extends TestCase
 
     public function testGetHandlerByAbstractClass(): void
     {
-        $repositoryManager = $this->createMock(RepositoryManager::class);
+        $repositoryManager = $this->createStub(RepositoryManager::class);
         $command = new class () extends BaseCommand {
         };
 

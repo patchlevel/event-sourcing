@@ -63,7 +63,7 @@ final class SchemaDropCommandTest extends TestCase
     public function testDryRun(): void
     {
         $schemaManager = $this->createMock(DryRunSchemaDirector::class);
-        $schemaManager->method('dryRunDrop')->willReturn([
+        $schemaManager->expects($this->once())->method('dryRunDrop')->willReturn([
             'drop table 1;',
             'drop table 2;',
             'drop table 3;',
@@ -90,7 +90,7 @@ final class SchemaDropCommandTest extends TestCase
 
     public function testDryRunNotSupported(): void
     {
-        $schemaManager = $this->createMock(SchemaDirector::class);
+        $schemaManager = $this->createStub(SchemaDirector::class);
 
         $command = new SchemaDropCommand(
             $schemaManager,

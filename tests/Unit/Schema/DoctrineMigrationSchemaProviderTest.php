@@ -18,7 +18,7 @@ final class DoctrineMigrationSchemaProviderTest extends TestCase
         $expectedSchema = new Schema();
 
         $schemaProvider = $this->createMock(DoctrineSchemaProvider::class);
-        $schemaProvider->method('schema')->willReturn($expectedSchema);
+        $schemaProvider->expects($this->once())->method('schema')->willReturn($expectedSchema);
 
         $doctrineSchemaManager = new DoctrineMigrationSchemaProvider($schemaProvider);
         $schema = $doctrineSchemaManager->createSchema();

@@ -18,9 +18,9 @@ final class DoctrineSchemaListenerTest extends TestCase
 {
     public function testPostGenerateSchema(): void
     {
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $em = $this->createMock(EntityManagerInterface::class);
-        $em->method('getConnection')->willReturn($connection);
+        $em->expects($this->once())->method('getConnection')->willReturn($connection);
         $expectedSchema = new Schema();
 
         $schemaConfigurator = $this->createMock(DoctrineSchemaConfigurator::class);

@@ -29,13 +29,13 @@ final class ChainHandlerProviderTest extends TestCase
         $handler3 = new HandlerDescriptor(static fn () => null);
 
         $provider1 = $this->createMock(HandlerProvider::class);
-        $provider1->method('handlerForQuery')->with(QueryProfile::class)->willReturn([
+        $provider1->expects($this->once())->method('handlerForQuery')->with(QueryProfile::class)->willReturn([
             $handler1,
             $handler2,
         ]);
 
         $provider2 = $this->createMock(HandlerProvider::class);
-        $provider2->method('handlerForQuery')->with(QueryProfile::class)->willReturn([$handler3]);
+        $provider2->expects($this->once())->method('handlerForQuery')->with(QueryProfile::class)->willReturn([$handler3]);
 
         $chainProvider = new ChainHandlerProvider([
             $provider1,

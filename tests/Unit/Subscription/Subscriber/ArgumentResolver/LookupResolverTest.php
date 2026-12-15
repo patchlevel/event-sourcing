@@ -25,7 +25,7 @@ final class LookupResolverTest extends TestCase
 {
     public function testSupport(): void
     {
-        $store = $this->createMock(Store::class);
+        $store = $this->createStub(Store::class);
         $eventRegistry = new EventRegistry([]);
 
         $resolver = new LookupResolver($store, $eventRegistry);
@@ -49,7 +49,7 @@ final class LookupResolverTest extends TestCase
     {
         $event = new ProfileVisited(ProfileId::fromString('1'));
 
-        $store = $this->createMock(Store::class);
+        $store = $this->createStub(Store::class);
         $eventRegistry = new EventRegistry([]);
 
         $resolver = new LookupResolver($store, $eventRegistry);

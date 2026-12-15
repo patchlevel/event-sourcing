@@ -24,7 +24,7 @@ final class DbalCleanupTaskHandlerTest extends TestCase
     public function testNoSupport(): void
     {
         $handler = new DbalCleanupTaskHandler(
-            $this->createMock(Connection::class),
+            $this->createStub(Connection::class),
         );
 
         self::assertFalse($handler->supports(new stdClass()));
@@ -33,7 +33,7 @@ final class DbalCleanupTaskHandlerTest extends TestCase
     public function testSupports(): void
     {
         $handler = new DbalCleanupTaskHandler(
-            $this->createMock(Connection::class),
+            $this->createStub(Connection::class),
         );
 
         self::assertTrue($handler->supports(new DropTableTask('test')));
@@ -43,7 +43,7 @@ final class DbalCleanupTaskHandlerTest extends TestCase
     public function testHandleNoSupportedTask(): void
     {
         $handler = new DbalCleanupTaskHandler(
-            $this->createMock(Connection::class),
+            $this->createStub(Connection::class),
         );
 
         $this->expectException(CleanupTaskNotSupported::class);
@@ -188,7 +188,7 @@ final class DbalCleanupTaskHandlerTest extends TestCase
 
     public function testHandleWithConnectionAndConnectionNameNotSupported(): void
     {
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $handler = new DbalCleanupTaskHandler($connection);
 
         $this->expectException(ConnectionNameNotSupported::class);

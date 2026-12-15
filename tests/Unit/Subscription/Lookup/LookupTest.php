@@ -29,7 +29,7 @@ final class LookupTest extends TestCase
 {
     public function testMissingIndexHeader(): void
     {
-        $store = $this->createMock(Store::class);
+        $store = $this->createStub(Store::class);
 
         $event = new class () {
         };

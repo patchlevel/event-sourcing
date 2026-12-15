@@ -9,7 +9,6 @@ use Patchlevel\EventSourcing\QueryBus\HandlerDescriptor;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\QueryAnsweringProjection;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\QueryAnsweringStaticProjection;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\QueryProfile;
-use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 
 /** @covers \Patchlevel\EventSourcing\QueryBus\HandlerDescriptor */
@@ -32,7 +31,6 @@ final class HandlerDescriptorTest extends TestCase
         self::assertEquals('Patchlevel\EventSourcing\Tests\Unit\Fixture\QueryAnsweringStaticProjection::answerQuery', $descriptor->name());
     }
 
-    #[RequiresPhp('>= 8.2')]
     public function testAnonymousFunction(): void
     {
         $handler = static function (): void {

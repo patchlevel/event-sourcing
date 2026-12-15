@@ -22,11 +22,11 @@ final class DoctrineSchemaDirectorTest extends TestCase
     public function testCreate(): void
     {
         $schemaManager = $this->createMock(AbstractSchemaManager::class);
-        $schemaManager->method('createSchemaConfig')->willReturn(new SchemaConfig());
+        $schemaManager->expects($this->once())->method('createSchemaConfig')->willReturn(new SchemaConfig());
 
         $platform = $this->createMock(AbstractPlatform::class);
-        $platform->method('getCreateTablesSQL')->willReturn(['this is sql!']);
-        $platform->method('supportsSchemas')->willReturn(false);
+        $platform->expects($this->once())->method('getCreateTablesSQL')->willReturn(['this is sql!']);
+        $platform->expects($this->once())->method('supportsSchemas')->willReturn(false);
 
         $connection = $this->createMock(Connection::class);
         $connection->method('createSchemaManager')->willReturn($schemaManager);
@@ -79,9 +79,9 @@ final class DoctrineSchemaDirectorTest extends TestCase
 
     public function testUpdate(): void
     {
-        $diff = $this->createMock(SchemaDiff::class);
+        $diff = $this->createStub(SchemaDiff::class);
 
-        $fromSchema = $this->createMock(Schema::class);
+        $fromSchema = $this->createStub(Schema::class);
 
         $comperator = $this->createMock(Comparator::class);
         $comperator
@@ -137,9 +137,9 @@ final class DoctrineSchemaDirectorTest extends TestCase
 
     public function testDryRunUpdate(): void
     {
-        $diff = $this->createMock(SchemaDiff::class);
+        $diff = $this->createStub(SchemaDiff::class);
 
-        $fromSchema = $this->createMock(Schema::class);
+        $fromSchema = $this->createStub(Schema::class);
 
         $comperator = $this->createMock(Comparator::class);
         $comperator

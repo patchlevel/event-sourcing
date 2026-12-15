@@ -304,7 +304,7 @@ final class ThrowOnErrorSubscriptionEngineTest extends TestCase
 
     public function testRefreshSubscriptionsNotSupported(): void
     {
-        $parent = $this->createMock(SubscriptionEngine::class);
+        $parent = $this->createStub(SubscriptionEngine::class);
 
         $engine = new ThrowOnErrorSubscriptionEngine($parent);
 

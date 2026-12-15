@@ -97,7 +97,7 @@ final class DefaultParameterResolverTest extends TestCase
             // phpcs:enable
         };
 
-        $container = $this->createMock(ContainerInterface::class);
+        $container = $this->createStub(ContainerInterface::class);
 
         $resolver = new DefaultParameterResolver($container);
 
@@ -123,7 +123,7 @@ final class DefaultParameterResolverTest extends TestCase
             }
         };
 
-        $container = $this->createMock(ContainerInterface::class);
+        $container = $this->createStub(ContainerInterface::class);
 
         $resolver = new DefaultParameterResolver($container);
 

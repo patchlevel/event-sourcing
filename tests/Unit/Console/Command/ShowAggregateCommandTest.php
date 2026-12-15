@@ -44,6 +44,7 @@ final class ShowAggregateCommandTest extends TestCase
 
         $store = $this->createMock(Store::class);
         $store
+            ->expects($this->once())
             ->method('load')
             ->with(new Criteria(
                 new AggregateNameCriterion('profile'),
@@ -53,6 +54,7 @@ final class ShowAggregateCommandTest extends TestCase
 
         $serializer = $this->createMock(EventSerializer::class);
         $serializer
+            ->expects($this->once())
             ->method('serialize')
             ->with($event, [Encoder::OPTION_PRETTY_PRINT => true])
             ->willReturn(
@@ -62,19 +64,7 @@ final class ShowAggregateCommandTest extends TestCase
                 ),
             );
 
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
-        $headersSerializer->method('serialize')->with($message->headers())->willReturn(
-            <<<'JSON'
-{
-	"aggregate": {
-		"aggregateName": "profile",
-		"aggregateId": "1",
-		"playhead": 1,
-		"recordedOn": "2020-01-01T20:00:00+01:00"
-	}
-}
-JSON,
-        );
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $command = new ShowAggregateCommand(
             $store,
@@ -101,13 +91,13 @@ JSON,
 
     public function testAggregateNotAString(): void
     {
-        $store = $this->createMock(Store::class);
-        $serializer = $this->createMock(EventSerializer::class);
+        $store = $this->createStub(Store::class);
+        $serializer = $this->createStub(EventSerializer::class);
 
         $command = new ShowAggregateCommand(
             $store,
             $serializer,
-            $this->createMock(HeadersSerializer::class),
+            $this->createStub(HeadersSerializer::class),
             new AggregateRootRegistry(['profile' => Profile::class]),
         );
 
@@ -124,13 +114,13 @@ JSON,
 
     public function testIdNotAString(): void
     {
-        $store = $this->createMock(Store::class);
-        $serializer = $this->createMock(EventSerializer::class);
+        $store = $this->createStub(Store::class);
+        $serializer = $this->createStub(EventSerializer::class);
 
         $command = new ShowAggregateCommand(
             $store,
             $serializer,
-            $this->createMock(HeadersSerializer::class),
+            $this->createStub(HeadersSerializer::class),
             new AggregateRootRegistry(['profile' => Profile::class]),
         );
 
@@ -147,13 +137,13 @@ JSON,
 
     public function testWrongAggregate(): void
     {
-        $store = $this->createMock(Store::class);
-        $serializer = $this->createMock(EventSerializer::class);
+        $store = $this->createStub(Store::class);
+        $serializer = $this->createStub(EventSerializer::class);
 
         $command = new ShowAggregateCommand(
             $store,
             $serializer,
-            $this->createMock(HeadersSerializer::class),
+            $this->createStub(HeadersSerializer::class),
             new AggregateRootRegistry(['profile' => Profile::class]),
         );
 
@@ -176,17 +166,17 @@ JSON,
     public function testNotFound(): void
     {
         $store = $this->createMock(Store::class);
-        $store->method('load')->with(new Criteria(
+        $store->expects($this->once())->method('load')->with(new Criteria(
             new AggregateNameCriterion('profile'),
             new AggregateIdCriterion('test'),
         ))->willReturn(new ArrayStream());
 
-        $serializer = $this->createMock(EventSerializer::class);
+        $serializer = $this->createStub(EventSerializer::class);
 
         $command = new ShowAggregateCommand(
             $store,
             $serializer,
-            $this->createMock(HeadersSerializer::class),
+            $this->createStub(HeadersSerializer::class),
             new AggregateRootRegistry(['profile' => Profile::class]),
         );
 
@@ -230,8 +220,8 @@ JSON,
 
         $command = new ShowAggregateCommand(
             $store,
-            $this->createMock(EventSerializer::class),
-            $this->createMock(HeadersSerializer::class),
+            $this->createStub(EventSerializer::class),
+            $this->createStub(HeadersSerializer::class),
             new AggregateRootRegistry(['profile' => Profile::class]),
             $metadataFactory,
         );
@@ -253,9 +243,9 @@ JSON,
     {
         $commandTest = new CommandTester(
             new ShowAggregateCommand(
-                $this->createMock(Store::class),
-                $this->createMock(EventSerializer::class),
-                $this->createMock(HeadersSerializer::class),
+                $this->createStub(Store::class),
+                $this->createStub(EventSerializer::class),
+                $this->createStub(HeadersSerializer::class),
                 new AggregateRootRegistry(['test' => Profile::class]),
             ),
         );
@@ -268,9 +258,9 @@ JSON,
     {
         $commandTest = new CommandTester(
             new ShowAggregateCommand(
-                $this->createMock(Store::class),
-                $this->createMock(EventSerializer::class),
-                $this->createMock(HeadersSerializer::class),
+                $this->createStub(Store::class),
+                $this->createStub(EventSerializer::class),
+                $this->createStub(HeadersSerializer::class),
                 new AggregateRootRegistry(['test' => Profile::class]),
             ),
         );
@@ -289,7 +279,7 @@ JSON,
             ->withHeader(new AggregateHeader('profile', '1', 1, new DateTimeImmutable()));
 
         $store = $this->createMock(Store::class);
-        $store->method('load')->with(new Criteria(
+        $store->expects($this->once())->method('load')->with(new Criteria(
             new AggregateNameCriterion('profile'),
             new AggregateIdCriterion('1'),
         ))->willReturn(
@@ -297,14 +287,14 @@ JSON,
         );
 
         $eventSerializer = $this->createMock(EventSerializer::class);
-        $eventSerializer->method('serialize')->with($event, [Encoder::OPTION_PRETTY_PRINT => true])->willReturn(
+        $eventSerializer->expects($this->once())->method('serialize')->with($event, [Encoder::OPTION_PRETTY_PRINT => true])->willReturn(
             new SerializedEvent(
                 'profile.visited',
                 '{"visitorId": "1"}',
             ),
         );
 
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $commandTest = new CommandTester(
             new ShowAggregateCommand(

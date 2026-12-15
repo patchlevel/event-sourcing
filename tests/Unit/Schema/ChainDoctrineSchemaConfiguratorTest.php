@@ -16,8 +16,8 @@ final class ChainDoctrineSchemaConfiguratorTest extends TestCase
 {
     public function testChain(): void
     {
-        $schema = $this->createMock(Schema::class);
-        $connection = $this->createMock(Connection::class);
+        $schema = $this->createStub(Schema::class);
+        $connection = $this->createStub(Connection::class);
 
         $configurator1 = $this->createMock(DoctrineSchemaConfigurator::class);
         $configurator1->expects($this->once())->method('configureSchema')->with($schema, $connection);

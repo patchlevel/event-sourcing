@@ -7,7 +7,6 @@ namespace Patchlevel\EventSourcing\Tests\Unit\EventBus;
 use Patchlevel\EventSourcing\EventBus\ListenerDescriptor;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\DummyListener;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ListenerDescriptor::class)]
@@ -29,11 +28,10 @@ final class ListenerDescriptorTest extends TestCase
 
         $descriptor = new ListenerDescriptor([$listener, 'foo']);
 
-        self::assertEquals($listener->__invoke(...), $descriptor->callable());
+        self::assertEquals($listener::foo(...), $descriptor->callable());
         self::assertEquals('Patchlevel\EventSourcing\Tests\Unit\Fixture\DummyListener::foo', $descriptor->name());
     }
 
-    #[RequiresPhp('>= 8.2')]
     public function testAnonymousFunction(): void
     {
         $listener = static function (): void {

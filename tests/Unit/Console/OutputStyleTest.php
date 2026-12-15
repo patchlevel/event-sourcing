@@ -38,7 +38,7 @@ final class OutputStyleTest extends TestCase
             ->withHeader(new AggregateHeader('profile', '1', 1, new DateTimeImmutable()));
 
         $eventSerializer = $this->createMock(EventSerializer::class);
-        $eventSerializer->method('serialize')->with($event, [Encoder::OPTION_PRETTY_PRINT => true])->willReturn(new SerializedEvent(
+        $eventSerializer->expects($this->once())->method('serialize')->with($event, [Encoder::OPTION_PRETTY_PRINT => true])->willReturn(new SerializedEvent(
             'profile.created',
             '{"id":"1","email":"foo@bar.com"}',
         ));
@@ -80,7 +80,7 @@ final class OutputStyleTest extends TestCase
             ->withHeader($fooHeader);
 
         $eventSerializer = $this->createMock(EventSerializer::class);
-        $eventSerializer->method('serialize')->with($event, [Encoder::OPTION_PRETTY_PRINT => true])->willReturn(new SerializedEvent(
+        $eventSerializer->expects($this->once())->method('serialize')->with($event, [Encoder::OPTION_PRETTY_PRINT => true])->willReturn(new SerializedEvent(
             'profile.created',
             '{"id":"1","email":"foo@bar.com"}',
         ));

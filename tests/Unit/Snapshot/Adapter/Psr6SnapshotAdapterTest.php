@@ -31,11 +31,11 @@ final class Psr6SnapshotAdapterTest extends TestCase
     public function testLoadSnapshot(): void
     {
         $item = $this->createMock(CacheItemInterface::class);
-        $item->method('isHit')->willReturn(true);
-        $item->method('get')->willReturn(['foo' => 'bar']);
+        $item->expects($this->once())->method('isHit')->willReturn(true);
+        $item->expects($this->once())->method('get')->willReturn(['foo' => 'bar']);
 
         $cache = $this->createMock(CacheItemPoolInterface::class);
-        $cache->method('getItem')->with('key')->willReturn($item);
+        $cache->expects($this->once())->method('getItem')->with('key')->willReturn($item);
 
         $store = new Psr6SnapshotAdapter($cache);
 
@@ -47,10 +47,10 @@ final class Psr6SnapshotAdapterTest extends TestCase
         $this->expectException(SnapshotNotFound::class);
 
         $item = $this->createMock(CacheItemInterface::class);
-        $item->method('isHit')->willReturn(false);
+        $item->expects($this->once())->method('isHit')->willReturn(false);
 
         $cache = $this->createMock(CacheItemPoolInterface::class);
-        $cache->method('getItem')->with('key')->willReturn($item);
+        $cache->expects($this->once())->method('getItem')->with('key')->willReturn($item);
 
         $store = new Psr6SnapshotAdapter($cache);
         $store->load('key');

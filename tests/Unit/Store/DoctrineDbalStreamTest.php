@@ -31,9 +31,9 @@ final class DoctrineDbalStreamTest extends TestCase
 {
     public function testEmpty(): void
     {
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
-        $platform = $this->createMock(AbstractPlatform::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
+        $platform = $this->createStub(AbstractPlatform::class);
 
         $result = $this->createMock(Result::class);
         $result->expects($this->once())->method('iterateAssociative')->willReturn(new ArrayIterator());
@@ -349,9 +349,9 @@ final class DoctrineDbalStreamTest extends TestCase
 
     public function testPositionEmpty(): void
     {
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
-        $platform = $this->createMock(AbstractPlatform::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
+        $platform = $this->createStub(AbstractPlatform::class);
 
         $result = $this->createMock(Result::class);
         $result->expects($this->once())->method('iterateAssociative')->willReturn(new ArrayIterator());

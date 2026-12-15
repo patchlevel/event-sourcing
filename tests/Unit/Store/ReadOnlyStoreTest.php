@@ -19,7 +19,7 @@ final class ReadOnlyStoreTest extends TestCase
 {
     public function testUnsupportedStore(): void
     {
-        $parentStore = $this->createMock(StreamStore::class);
+        $parentStore = $this->createStub(StreamStore::class);
 
         $this->expectException(InvalidArgumentException::class);
         new ReadOnlyStore($parentStore);

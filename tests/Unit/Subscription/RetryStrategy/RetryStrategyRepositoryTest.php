@@ -31,7 +31,7 @@ final class RetryStrategyRepositoryTest extends TestCase
 
     public function testDefaultRetryStrategy(): void
     {
-        $strategy = $this->createMock(RetryStrategy::class);
+        $strategy = $this->createStub(RetryStrategy::class);
 
         $repository = new RetryStrategyRepository(
             ['default' => $strategy],
@@ -42,7 +42,7 @@ final class RetryStrategyRepositoryTest extends TestCase
 
     public function testGetRetryStrategy(): void
     {
-        $strategy = $this->createMock(RetryStrategy::class);
+        $strategy = $this->createStub(RetryStrategy::class);
 
         $repository = new RetryStrategyRepository(
             ['test' => $strategy],

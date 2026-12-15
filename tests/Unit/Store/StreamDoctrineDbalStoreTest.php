@@ -42,6 +42,7 @@ use Patchlevel\EventSourcing\Tests\ReturnCallback;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Email;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Header\BazHeader;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Header\FooHeader;
+use Patchlevel\EventSourcing\Tests\Unit\Fixture\PgsqlNotifyConnection;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileCreated;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileEmailChanged;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileId;
@@ -63,9 +64,9 @@ final class StreamDoctrineDbalStoreTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $result = $this->createMock(Result::class);
-        $result->method('iterateAssociative')->willReturn(new EmptyIterator());
+        $result->expects($this->once())->method('iterateAssociative')->willReturn(new EmptyIterator());
 
-        $connection->method('executeQuery')->with('SELECT * FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC', [
+        $connection->expects($this->once())->method('executeQuery')->with('SELECT * FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC', [
             'stream_0' => 'profile-1',
             'from_playhead' => 0,
             'archived' => false,
@@ -78,13 +79,13 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             'SKIP LOCKED',
         ));
 
-        $connection->method('getDatabasePlatform')->willReturn($abstractPlatform);
+        $connection->expects($this->exactly(2))->method('getDatabasePlatform')->willReturn($abstractPlatform);
         $queryBuilder = new QueryBuilder($connection);
-        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
-        $connection->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
+        $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->expects($this->once())->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -108,9 +109,9 @@ final class StreamDoctrineDbalStoreTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $result = $this->createMock(Result::class);
-        $result->method('iterateAssociative')->willReturn(new EmptyIterator());
+        $result->expects($this->once())->method('iterateAssociative')->willReturn(new EmptyIterator());
 
-        $connection->method('executeQuery')->with('SELECT * FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC LIMIT 10', [
+        $connection->expects($this->once())->method('executeQuery')->with('SELECT * FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC LIMIT 10', [
             'stream_0' => 'profile-1',
             'from_playhead' => 0,
             'archived' => false,
@@ -123,13 +124,13 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             'SKIP LOCKED',
         ));
 
-        $connection->method('getDatabasePlatform')->willReturn($abstractPlatform);
+        $connection->expects($this->exactly(2))->method('getDatabasePlatform')->willReturn($abstractPlatform);
         $queryBuilder = new QueryBuilder($connection);
-        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
-        $connection->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
+        $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->expects($this->once())->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -158,9 +159,9 @@ final class StreamDoctrineDbalStoreTest extends TestCase
 
         $connection = $this->createMock(Connection::class);
         $result = $this->createMock(Result::class);
-        $result->method('iterateAssociative')->willReturn(new EmptyIterator());
+        $result->expects($this->once())->method('iterateAssociative')->willReturn(new EmptyIterator());
 
-        $connection->method('executeQuery')->with('SELECT * FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC OFFSET 5', [
+        $connection->expects($this->once())->method('executeQuery')->with('SELECT * FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC OFFSET 5', [
             'stream_0' => 'profile-1',
             'from_playhead' => 0,
             'archived' => false,
@@ -173,13 +174,13 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             'SKIP LOCKED',
         ));
 
-        $connection->method('getDatabasePlatform')->willReturn($abstractPlatform);
+        $connection->expects($this->exactly(2))->method('getDatabasePlatform')->willReturn($abstractPlatform);
         $queryBuilder = new QueryBuilder($connection);
-        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
-        $connection->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
+        $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->expects($this->once())->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -204,9 +205,9 @@ final class StreamDoctrineDbalStoreTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $result = $this->createMock(Result::class);
-        $result->method('iterateAssociative')->willReturn(new EmptyIterator());
+        $result->expects($this->once())->method('iterateAssociative')->willReturn(new EmptyIterator());
 
-        $connection->method('executeQuery')->with('SELECT * FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (id > :from_index) AND (archived = :archived) ORDER BY id ASC', [
+        $connection->expects($this->once())->method('executeQuery')->with('SELECT * FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (id > :from_index) AND (archived = :archived) ORDER BY id ASC', [
             'stream_0' => 'profile-1',
             'from_playhead' => 0,
             'archived' => false,
@@ -220,13 +221,13 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             'SKIP LOCKED',
         ));
 
-        $connection->method('getDatabasePlatform')->willReturn($abstractPlatform);
+        $connection->expects($this->exactly(2))->method('getDatabasePlatform')->willReturn($abstractPlatform);
         $queryBuilder = new QueryBuilder($connection);
-        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
-        $connection->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
+        $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->expects($this->once())->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -251,9 +252,9 @@ final class StreamDoctrineDbalStoreTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $result = $this->createMock(Result::class);
-        $result->method('iterateAssociative')->willReturn(new EmptyIterator());
+        $result->expects($this->once())->method('iterateAssociative')->willReturn(new EmptyIterator());
 
-        $connection->method('executeQuery')->with('SELECT * FROM event_store WHERE (stream LIKE :stream_0) AND (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC', [
+        $connection->expects($this->once())->method('executeQuery')->with('SELECT * FROM event_store WHERE (stream LIKE :stream_0) AND (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC', [
             'stream_0' => 'profile-%',
             'from_playhead' => 0,
             'archived' => false,
@@ -266,13 +267,13 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             'SKIP LOCKED',
         ));
 
-        $connection->method('getDatabasePlatform')->willReturn($abstractPlatform);
+        $connection->expects($this->exactly(2))->method('getDatabasePlatform')->willReturn($abstractPlatform);
         $queryBuilder = new QueryBuilder($connection);
-        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
-        $connection->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
+        $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->expects($this->once())->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -296,9 +297,9 @@ final class StreamDoctrineDbalStoreTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $result = $this->createMock(Result::class);
-        $result->method('iterateAssociative')->willReturn(new EmptyIterator());
+        $result->expects($this->once())->method('iterateAssociative')->willReturn(new EmptyIterator());
 
-        $connection->method('executeQuery')->with('SELECT * FROM event_store WHERE (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC', [
+        $connection->expects($this->once())->method('executeQuery')->with('SELECT * FROM event_store WHERE (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC', [
             'from_playhead' => 0,
             'archived' => false,
         ], $this->isArray())->willReturn($result);
@@ -310,12 +311,12 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             'SKIP LOCKED',
         ));
 
-        $connection->method('getDatabasePlatform')->willReturn($abstractPlatform);
+        $connection->expects($this->exactly(2))->method('getDatabasePlatform')->willReturn($abstractPlatform);
         $queryBuilder = new QueryBuilder($connection);
-        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -339,9 +340,9 @@ final class StreamDoctrineDbalStoreTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $result = $this->createMock(Result::class);
-        $result->method('iterateAssociative')->willReturn(new EmptyIterator());
+        $result->expects($this->once())->method('iterateAssociative')->willReturn(new EmptyIterator());
 
-        $connection->method('executeQuery')->with('SELECT * FROM event_store WHERE ((stream LIKE :stream_0) OR (stream = :stream_1)) AND (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC', [
+        $connection->expects($this->once())->method('executeQuery')->with('SELECT * FROM event_store WHERE ((stream LIKE :stream_0) OR (stream = :stream_1)) AND (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC', [
             'stream_0' => 'profile-%',
             'stream_1' => 'foo',
             'from_playhead' => 0,
@@ -355,13 +356,13 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             'SKIP LOCKED',
         ));
 
-        $connection->method('getDatabasePlatform')->willReturn($abstractPlatform);
+        $connection->expects($this->exactly(2))->method('getDatabasePlatform')->willReturn($abstractPlatform);
         $queryBuilder = new QueryBuilder($connection);
-        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
-        $connection->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
+        $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->expects($this->once())->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -385,7 +386,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $result = $this->createMock(Result::class);
-        $result->method('iterateAssociative')->willReturn(new ArrayIterator(
+        $result->expects($this->once())->method('iterateAssociative')->willReturn(new ArrayIterator(
             [
                 [
                     'id' => 1,
@@ -401,7 +402,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ],
         ));
 
-        $connection->method('executeQuery')->with('SELECT * FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC', [
+        $connection->expects($this->once())->method('executeQuery')->with('SELECT * FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (archived = :archived) ORDER BY id ASC', [
             'stream_0' => 'profile-1',
             'from_playhead' => 0,
             'archived' => false,
@@ -416,17 +417,17 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         ));
         $abstractPlatform->expects($this->once())->method('getDateTimeTzFormatString')->willReturn('Y-m-d H:i:s');
 
-        $connection->method('getDatabasePlatform')->willReturn($abstractPlatform);
+        $connection->expects($this->exactly(2))->method('getDatabasePlatform')->willReturn($abstractPlatform);
 
         $queryBuilder = new QueryBuilder($connection);
-        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
-        $connection->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
+        $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->expects($this->once())->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
 
         $eventSerializer = $this->createMock(EventSerializer::class);
-        $eventSerializer->method('deserialize')->with(new SerializedEvent('profile.created', '{"profileId": "1", "email": "s"}'))->willReturn(new ProfileCreated(ProfileId::fromString('1'), Email::fromString('s')));
+        $eventSerializer->expects($this->once())->method('deserialize')->with(new SerializedEvent('profile.created', '{"profileId": "1", "email": "s"}'))->willReturn(new ProfileCreated(ProfileId::fromString('1'), Email::fromString('s')));
 
         $headersSerializer = $this->createMock(HeadersSerializer::class);
-        $headersSerializer->method('deserialize')->with('[]')->willReturn([]);
+        $headersSerializer->expects($this->once())->method('deserialize')->with('[]')->willReturn([]);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -559,7 +560,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ]));
 
         $headersSerializer = $this->createMock(HeadersSerializer::class);
-        $headersSerializer->method('deserialize')->with('[]')->willReturn([]);
+        $headersSerializer->expects($this->exactly(2))->method('deserialize')->with('[]')->willReturn([]);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -629,8 +630,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -673,8 +674,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -717,8 +718,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -758,8 +759,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -799,8 +800,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -841,8 +842,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -884,8 +885,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -928,8 +929,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -973,8 +974,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -1015,8 +1016,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->expects($this->never())
             ->method('transactional');
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -1058,8 +1059,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->expects($this->never())
             ->method('transactional');
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -1103,8 +1104,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -1148,8 +1149,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(static fn (Closure $closure): mixed => $closure());
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $store = new StreamDoctrineDbalStore(
             $connection,
@@ -1179,7 +1180,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         ));
 
         $headersSerializer = $this->createMock(HeadersSerializer::class);
-        $headersSerializer->method('serialize')->with([])->willReturn('[]');
+        $headersSerializer->expects($this->once())->method('serialize')->with([])->willReturn('[]');
 
         $mockedConnection = $this->createMock(Connection::class);
         $mockedConnection->method('getDatabasePlatform')->willReturn(new SQLitePlatform());
@@ -1210,8 +1211,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             '',
         ));
 
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
-        $headersSerializer->method('serialize')->with([])->willReturn('[]');
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $mockedConnection = $this->createMock(Connection::class);
         $mockedConnection->method('getDatabasePlatform')->willReturn(new SQLitePlatform());
@@ -1331,7 +1331,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         ));
 
         $headersSerializer = $this->createMock(HeadersSerializer::class);
-        $headersSerializer->method('serialize')->with([])->willReturn('[]');
+        $headersSerializer->expects($this->exactly(2))->method('serialize')->with([])->willReturn('[]');
 
         $mockedConnection = $this->createMock(Connection::class);
         $mockedConnection->method('getDatabasePlatform')->willReturn(new SQLitePlatform());
@@ -1400,7 +1400,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         ));
 
         $headersSerializer = $this->createMock(HeadersSerializer::class);
-        $headersSerializer->method('serialize')->with([])->willReturn('[]');
+        $headersSerializer->expects($this->exactly(10000))->method('serialize')->with([])->willReturn('[]');
 
         $mockedConnection = $this->createMock(Connection::class);
         $mockedConnection->method('getDatabasePlatform')->willReturn(new SQLitePlatform());
@@ -1440,7 +1440,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         ));
 
         $headersSerializer = $this->createMock(HeadersSerializer::class);
-        $headersSerializer->method('serialize')->with($customHeaders)->willReturn('{foo: "foo", baz: "baz"}');
+        $headersSerializer->expects($this->once())->method('serialize')->with($customHeaders)->willReturn('{foo: "foo", baz: "baz"}');
 
         $mockedConnection = $this->createMock(Connection::class);
         $mockedConnection->method('getDatabasePlatform')->willReturn(new SQLitePlatform());
@@ -1464,7 +1464,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
     public function testCount(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->method('fetchOne')->with('SELECT COUNT(*) FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (archived = :archived)', [
+        $connection->expects($this->once())->method('fetchOne')->with('SELECT COUNT(*) FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (archived = :archived)', [
             'stream_0' => 'profile-1',
             'from_playhead' => 0,
             'archived' => false,
@@ -1476,14 +1476,14 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             'FOR UPDATE',
             'SKIP LOCKED',
         ));
-        $connection->method('getDatabasePlatform')->willReturn($abstractPlatform);
+        $connection->expects($this->once())->method('getDatabasePlatform')->willReturn($abstractPlatform);
 
         $queryBuilder = new QueryBuilder($connection);
-        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
-        $connection->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
+        $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->expects($this->once())->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -1505,7 +1505,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
     public function testCountWrongResult(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->method('fetchOne')->with('SELECT COUNT(*) FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (archived = :archived)', [
+        $connection->expects($this->once())->method('fetchOne')->with('SELECT COUNT(*) FROM event_store WHERE (stream = :stream_0) AND (playhead > :from_playhead) AND (archived = :archived)', [
             'stream_0' => 'profile-1',
             'from_playhead' => 0,
             'archived' => false,
@@ -1517,14 +1517,14 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             'FOR UPDATE',
             'SKIP LOCKED',
         ));
-        $connection->method('getDatabasePlatform')->willReturn($abstractPlatform);
+        $connection->expects($this->once())->method('getDatabasePlatform')->willReturn($abstractPlatform);
 
         $queryBuilder = new QueryBuilder($connection);
-        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
-        $connection->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
+        $connection->expects($this->once())->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->expects($this->once())->method('createExpressionBuilder')->willReturn(new ExpressionBuilder($connection));
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -1564,11 +1564,11 @@ final class StreamDoctrineDbalStoreTest extends TestCase
                 ['CREATE TRIGGER notify_trigger AFTER INSERT OR UPDATE ON event_store FOR EACH ROW EXECUTE PROCEDURE notify_event_store();', 1],
             ]);
 
-        $abstractPlatform = $this->createMock(PostgreSQLPlatform::class);
+        $abstractPlatform = $this->createStub(PostgreSQLPlatform::class);
         $connection->expects($this->once())->method('getDatabasePlatform')->willReturn($abstractPlatform);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -1600,12 +1600,12 @@ final class StreamDoctrineDbalStoreTest extends TestCase
                 ['CREATE TRIGGER notify_trigger AFTER INSERT OR UPDATE ON new.event_store FOR EACH ROW EXECUTE PROCEDURE new.notify_event_store();', 1],
             ]);
 
-        $abstractPlatform = $this->createMock(PostgreSQLPlatform::class);
+        $abstractPlatform = $this->createStub(PostgreSQLPlatform::class);
         $connection->expects($this->once())->method('getDatabasePlatform')->willReturn($abstractPlatform);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
-        $clock = $this->createMock(ClockInterface::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
+        $clock = $this->createStub(ClockInterface::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -1622,11 +1622,11 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->never())->method('executeStatement');
 
-        $abstractPlatform = $this->createMock(AbstractPlatform::class);
+        $abstractPlatform = $this->createStub(AbstractPlatform::class);
         $connection->expects($this->once())->method('getDatabasePlatform')->willReturn($abstractPlatform);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -1636,7 +1636,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         $doctrineDbalStore->setupSubscription();
     }
 
-    #[RequiresPhp('>= 8.4')]
+    #[RequiresPhp('>= 8.4.0')]
     public function testWait(): void
     {
         $nativeConnection = $this->createMock(Pgsql::class);
@@ -1657,11 +1657,11 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('getNativeConnection')
             ->willReturn($nativeConnection);
 
-        $abstractPlatform = $this->createMock(PostgreSQLPlatform::class);
+        $abstractPlatform = $this->createStub(PostgreSQLPlatform::class);
         $connection->method('getDatabasePlatform')->willReturn($abstractPlatform);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -1671,13 +1671,10 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         $doctrineDbalStore->wait(100);
     }
 
-    #[RequiresPhp('< 8.4')]
+    #[RequiresPhp('< 8.4.0')]
     public function testWaitDeprecatedFunction(): void
     {
-        $nativeConnection = $this->getMockBuilder(PDO::class)
-            ->disableOriginalConstructor()
-            ->addMethods(['pgsqlGetNotify'])
-            ->getMock();
+        $nativeConnection = $this->createMock(PgsqlNotifyConnection::class);
         $nativeConnection
             ->expects($this->once())
             ->method('pgsqlGetNotify')
@@ -1695,11 +1692,11 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             ->method('getNativeConnection')
             ->willReturn($nativeConnection);
 
-        $abstractPlatform = $this->createMock(PostgreSQLPlatform::class);
+        $abstractPlatform = $this->createStub(PostgreSQLPlatform::class);
         $connection->method('getDatabasePlatform')->willReturn($abstractPlatform);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -1714,8 +1711,8 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('getParams')->willReturn(['dbname' => 'db']);
 
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,
@@ -1723,7 +1720,7 @@ final class StreamDoctrineDbalStoreTest extends TestCase
             $headersSerializer,
         );
 
-        $differentConnection = $this->createMock(Connection::class);
+        $differentConnection = $this->createStub(Connection::class);
         $connection->expects($this->once())->method('getParams')->willReturn(['dbname' => 'db2']);
 
         $schema = new Schema();
@@ -1734,9 +1731,9 @@ final class StreamDoctrineDbalStoreTest extends TestCase
 
     public function testConfigureSchema(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $eventSerializer = $this->createMock(EventSerializer::class);
-        $headersSerializer = $this->createMock(HeadersSerializer::class);
+        $connection = $this->createStub(Connection::class);
+        $eventSerializer = $this->createStub(EventSerializer::class);
+        $headersSerializer = $this->createStub(HeadersSerializer::class);
 
         $doctrineDbalStore = new StreamDoctrineDbalStore(
             $connection,

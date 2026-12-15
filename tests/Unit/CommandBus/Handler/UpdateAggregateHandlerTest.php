@@ -52,7 +52,7 @@ final class UpdateAggregateHandlerTest extends TestCase
 
     public function testMissingAggregateId(): void
     {
-        $repositoryManager = $this->createMock(RepositoryManager::class);
+        $repositoryManager = $this->createStub(RepositoryManager::class);
 
         $handler = new UpdateAggregateHandler(
             $repositoryManager,
