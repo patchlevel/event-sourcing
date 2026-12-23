@@ -149,7 +149,7 @@ final class NextSubscriptionEngineTest extends TestCase
         $engine->execute(new Pause());
 
         self::assertContains(
-            ['info', 'Subscription Engine: ' . Pause::class . ' command received.'],
+            ['debug', 'Subscription Engine: ' . Pause::class . ' command received.'],
             $logger->records,
         );
         self::assertContains(
@@ -157,7 +157,7 @@ final class NextSubscriptionEngineTest extends TestCase
             $logger->records,
         );
         self::assertContains(
-            ['info', 'Subscription Engine: ' . Pause::class . ' command processed.'],
+            ['debug', 'Subscription Engine: ' . Pause::class . ' command processed.'],
             $logger->records,
         );
     }
