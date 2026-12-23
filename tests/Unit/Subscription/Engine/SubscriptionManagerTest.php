@@ -15,7 +15,9 @@ use Patchlevel\EventSourcing\Subscription\Store\TransactionCommitNotPossible;
 use Patchlevel\EventSourcing\Subscription\Subscription;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
 use RuntimeException;
+use Stringable;
 use Throwable;
 
 use function array_map;
@@ -183,6 +185,68 @@ final class SubscriptionManagerTest extends TestCase
         );
 
         self::assertSame([], $result);
+    }
+
+    public function testForEachClaimedLogsTransientErrors(): void
+    {
+        $store = new InMemorySubscriptionStore([new Subscription('foo')]);
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $manager = new SubscriptionManager($store, $logger);
+        $result = $manager->forEachClaimed(
+            new SubscriptionCriteria(),
+            static function (): never {
+                throw new TransactionCommitNotPossible(new RuntimeException('deadlock'));
+            },
+        );
+
+        self::assertSame([], $result);
+        self::assertContains(
+            [
+                'warning',
+                'Subscription Engine: Subscription "foo" hit a transient error and will be retried on the next run: '
+                . 'Committing a transaction is not possible. Maybe your platform does not support transactional DDL.',
+            ],
+            $logger->records,
+        );
+    }
+
+    public function testForEachClaimedLogsFailedSubscription(): void
+    {
+        $store = new InMemorySubscriptionStore([new Subscription('foo', status: Status::Active)]);
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $manager = new SubscriptionManager($store, $logger);
+        $manager->forEachClaimed(
+            new SubscriptionCriteria(),
+            static fn (Subscription $subscription): never => throw new RuntimeException('boom'),
+        );
+
+        self::assertSame(Status::Error, $store->get('foo')->status());
+        self::assertContains(
+            ['error', 'Subscription Engine: Subscription "foo" failed: boom'],
+            $logger->records,
+        );
     }
 
     public function testForEachClaimedGroupKeepsPartitionsAndSubscriptionsApart(): void

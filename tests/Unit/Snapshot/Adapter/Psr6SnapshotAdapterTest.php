@@ -31,15 +31,15 @@ final class Psr6SnapshotAdapterTest extends TestCase
     public function testLoadSnapshot(): void
     {
         $item = $this->createMock(CacheItemInterface::class);
-        $item->method('isHit')->willReturn(true);
-        $item->method('get')->willReturn(['foo' => 'bar']);
+        $item->expects($this->once())->method('isHit')->willReturn(true);
+        $item->expects($this->once())->method('get')->willReturn(['foo' => 'bar', 'baz' => 'qux']);
 
         $cache = $this->createMock(CacheItemPoolInterface::class);
-        $cache->method('getItem')->with('key')->willReturn($item);
+        $cache->expects($this->once())->method('getItem')->with('key')->willReturn($item);
 
         $store = new Psr6SnapshotAdapter($cache);
 
-        self::assertEquals(['foo' => 'bar'], $store->load('key'));
+        self::assertSame(['foo' => 'bar', 'baz' => 'qux'], $store->load('key'));
     }
 
     public function testSnapshotNotFound(): void

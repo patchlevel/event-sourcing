@@ -11,6 +11,7 @@ use Patchlevel\EventSourcing\Projection\StoreProjectionBuilder;
 use Patchlevel\EventSourcing\Store\AppendStore;
 use Patchlevel\EventSourcing\Store\Header\TagsHeader;
 use Patchlevel\EventSourcing\Store\InMemoryStore;
+use Patchlevel\EventSourcing\Store\Query;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Email;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\IncrementProjection;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileCreated;
@@ -60,5 +61,43 @@ final class StoreProjectionBuilderTest extends TestCase
         $builder = new StoreProjectionBuilder($store);
 
         self::assertSame(['visits' => 6], $builder->build(['visits' => new VisitsProjection(['match'])]));
+    }
+
+    public function testBuildWithoutProjections(): void
+    {
+        $store = $this->createMock(AppendStore::class);
+        $store
+            ->expects($this->once())
+            ->method('query')
+            ->with(new Query(), 0)
+            ->willReturn(new Stream([]));
+
+        $builder = new StoreProjectionBuilder($store);
+
+        self::assertSame([], $builder->build([]));
+    }
+
+    public function testBuildMultipleProjections(): void
+    {
+        $projections = [
+            'count' => new IncrementProjection(0, ['match']),
+            'other' => new IncrementProjection(10, ['match']),
+        ];
+
+        $message = Message::create(new ProfileCreated(
+            ProfileId::fromString('1'),
+            Email::fromString('foo@bar.com'),
+        ))->withHeader(new TagsHeader(['match']));
+
+        $store = $this->createMock(AppendStore::class);
+        $store
+            ->expects($this->once())
+            ->method('query')
+            ->with((new CompositeProjection($projections))->query(), 0)
+            ->willReturn(new Stream([$message, $message]));
+
+        $builder = new StoreProjectionBuilder($store);
+
+        self::assertSame(['count' => 2, 'other' => 12], $builder->build($projections));
     }
 }

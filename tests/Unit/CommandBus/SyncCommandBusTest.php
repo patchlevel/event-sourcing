@@ -15,6 +15,8 @@ use Patchlevel\EventSourcing\Tests\Unit\Fixture\CreateProfile;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileId;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use Stringable;
 
 #[CoversClass(SyncCommandBus::class)]
 final class SyncCommandBusTest extends TestCase
@@ -150,5 +152,40 @@ final class SyncCommandBusTest extends TestCase
         $this->expectException(HandlerNotFound::class);
 
         $commandBus->dispatch(new CreateProfile(ProfileId::fromString('1'), 'foo'));
+    }
+
+    public function testLogging(): void
+    {
+        $command = new class {
+        };
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string, mixed[]}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message, $context];
+            }
+        };
+
+        $handlerProvider = $this->createMock(HandlerProvider::class);
+        $handlerProvider
+            ->expects($this->once())
+            ->method('handlerForCommand')
+            ->with($command::class)
+            ->willReturn([
+                new HandlerDescriptor(static fn () => null),
+            ]);
+
+        $commandBus = new SyncCommandBus($handlerProvider, $logger);
+
+        $commandBus->dispatch($command);
+
+        self::assertContains(
+            ['debug', 'CommandBus: dispatch command', ['command' => $command::class]],
+            $logger->records,
+        );
     }
 }

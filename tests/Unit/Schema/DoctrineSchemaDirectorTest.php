@@ -256,4 +256,42 @@ final class DoctrineSchemaDirectorTest extends TestCase
 
         self::assertSame(['DROP TABLE foo;'], $queries);
     }
+
+    public function testDryRunDropSkipsMissingTables(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $currentSchema = $this->createMock(Schema::class);
+        $schemaManager = $this->createMock(AbstractSchemaManager::class);
+        $schemaManager->expects($this->once())->method('createSchemaConfig')->willReturn(new SchemaConfig());
+
+        $currentSchema
+            ->expects($this->exactly(3))
+            ->method('hasTable')
+            ->willReturnMap([
+                ['foo', false],
+                ['bar', true],
+                ['baz', true],
+            ]);
+
+        $schemaManager->expects($this->once())->method('introspectSchema')->willReturn($currentSchema);
+        $connection->expects($this->exactly(2))->method('createSchemaManager')->willReturn($schemaManager);
+
+        $schemaConfigurator = $this->createMock(DoctrineSchemaConfigurator::class);
+        $schemaConfigurator
+            ->expects($this->once())
+            ->method('configureSchema')
+            ->with($this->isInstanceOf(Schema::class), $connection)
+            ->willReturnCallback(static function (Schema $schema) {
+                $schema->createTable('foo');
+                $schema->createTable('bar');
+                $schema->createTable('baz');
+
+                return true;
+            });
+
+        $doctrineSchemaManager = new DoctrineSchemaDirector($connection, $schemaConfigurator);
+        $queries = $doctrineSchemaManager->dryRunDrop();
+
+        self::assertSame(['DROP TABLE bar;', 'DROP TABLE baz;'], $queries);
+    }
 }

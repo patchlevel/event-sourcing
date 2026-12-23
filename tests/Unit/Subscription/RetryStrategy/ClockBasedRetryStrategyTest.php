@@ -108,4 +108,26 @@ final class ClockBasedRetryStrategyTest extends TestCase
 
         self::assertFalse($strategy->shouldRetry($subscription));
     }
+
+    /** @param positive-int $seconds */
+    #[DataProvider('roundedDelayProvider')]
+    public function testDelayIsRounded(float $delayFactor, int $seconds, bool $expected): void
+    {
+        $strategy = new ClockBasedRetryStrategy($this->clock, baseDelay: 5, delayFactor: $delayFactor);
+
+        $subscription = new Subscription('test', retryAttempt: 1, lastSavedAt: $this->clock->now());
+
+        $this->clock->sleep($seconds);
+
+        self::assertSame($expected, $strategy->shouldRetry($subscription));
+    }
+
+    /** @return Generator<string, array{float, positive-int, bool}> */
+    public static function roundedDelayProvider(): Generator
+    {
+        yield '7.5 seconds are rounded up, too early' => [1.5, 7, false];
+        yield '7.5 seconds are rounded up' => [1.5, 8, true];
+        yield '6.25 seconds are rounded down, too early' => [1.25, 5, false];
+        yield '6.25 seconds are rounded down' => [1.25, 6, true];
+    }
 }
