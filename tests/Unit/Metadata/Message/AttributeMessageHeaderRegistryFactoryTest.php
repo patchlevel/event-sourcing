@@ -57,7 +57,7 @@ final class AttributeMessageHeaderRegistryFactoryTest extends TestCase
     public function testSameClassLocatedTwice(): void
     {
         $registry = (new AttributeMessageHeaderRegistryFactory())->create(
-            new InMemoryClassLocator([FooHeader::class, StreamNameHeader::class, FooHeader::class]),
+            new InMemoryClassLocator([FooHeader::class, FooHeader::class, StreamNameHeader::class]),
         );
 
         self::assertSame(

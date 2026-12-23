@@ -6,6 +6,7 @@ namespace Patchlevel\EventSourcing\Tests\Unit\Metadata;
 
 use Patchlevel\EventSourcing\Attribute\Header;
 use Patchlevel\EventSourcing\Metadata\FilesystemClassLocator;
+use Patchlevel\EventSourcing\Tests\Unit\Fixture\Email;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Header\BazHeader;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Header\FooHeader;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Profile;
@@ -22,6 +23,7 @@ final class FilesystemClassLocatorTest extends TestCase
 
         self::assertContains(Profile::class, $classes);
         self::assertContains(FooHeader::class, $classes);
+        self::assertContains(Email::class, $classes);
     }
 
     public function testLocateClassesWithAttribute(): void

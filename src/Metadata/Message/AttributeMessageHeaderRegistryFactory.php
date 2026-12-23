@@ -40,20 +40,18 @@ final class AttributeMessageHeaderRegistryFactory implements MessageHeaderRegist
             $aliasesByClass[$class] = $attribute->aliases;
         }
 
-        $aliases = [];
+        $headers = $names;
 
         foreach ($aliasesByClass as $class => $classAliases) {
             foreach ($classAliases as $alias) {
-                $registeredClass = $names[$alias] ?? $aliases[$alias] ?? null;
-
-                if ($registeredClass !== null) {
-                    throw new HeaderAlreadyInRegistry($alias, $registeredClass, $class);
+                if (array_key_exists($alias, $headers)) {
+                    throw new HeaderAlreadyInRegistry($alias, $headers[$alias], $class);
                 }
 
-                $aliases[$alias] = $class;
+                $headers[$alias] = $class;
             }
         }
 
-        return new MessageHeaderRegistry($names + $aliases);
+        return new MessageHeaderRegistry($headers);
     }
 }

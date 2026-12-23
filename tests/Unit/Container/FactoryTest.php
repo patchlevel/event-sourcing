@@ -1086,6 +1086,16 @@ final class FactoryTest extends TestCase
         self::assertSame(TagsHeader::class, $container->get(MessageHeaderRegistry::class)->headerClass('tags'));
     }
 
+    public function testTagsHeaderIsNotRegisteredForStoreMigrationWithoutTaggableStore(): void
+    {
+        $container = Factory::create([
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['migrate_to_new_store' => ['type' => 'dbal_stream']],
+        ]);
+
+        self::assertFalse($container->get(MessageHeaderRegistry::class)->hasHeaderName('tags'));
+    }
+
     public function testTagsHeaderIsRegisteredForDynamicConsistencyBoundary(): void
     {
         $container = Factory::create([
