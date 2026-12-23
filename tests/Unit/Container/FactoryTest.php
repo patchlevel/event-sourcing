@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Tests\Unit\Container;
 
+use ArrayObject;
+use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -12,6 +14,8 @@ use Patchlevel\EventSourcing\Attribute\Answer;
 use Patchlevel\EventSourcing\Attribute\Event;
 use Patchlevel\EventSourcing\Attribute\EventTag;
 use Patchlevel\EventSourcing\Attribute\Handle;
+use Patchlevel\EventSourcing\Attribute\OnFailed;
+use Patchlevel\EventSourcing\Attribute\RetryStrategy as RetryStrategyName;
 use Patchlevel\EventSourcing\Attribute\Subscribe;
 use Patchlevel\EventSourcing\Attribute\Subscriber;
 use Patchlevel\EventSourcing\Clock\FrozenClock;
@@ -102,6 +106,9 @@ use Patchlevel\EventSourcing\Subscription\Engine\EventFilteredStoreMessageLoader
 use Patchlevel\EventSourcing\Subscription\Engine\GapResolverStoreMessageLoader;
 use Patchlevel\EventSourcing\Subscription\Engine\MessageLoader;
 use Patchlevel\EventSourcing\Subscription\Engine\StoreMessageLoader;
+use Patchlevel\EventSourcing\Subscription\Engine\SubscriberCall;
+use Patchlevel\EventSourcing\Subscription\Engine\SubscriberCallType;
+use Patchlevel\EventSourcing\Subscription\Engine\SubscriberMiddleware;
 use Patchlevel\EventSourcing\Subscription\Engine\SubscriptionEngine;
 use Patchlevel\EventSourcing\Subscription\Engine\ThrowOnErrorSubscriptionEngine;
 use Patchlevel\EventSourcing\Subscription\Lookup\Lookup;
@@ -136,10 +143,12 @@ use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use RuntimeException;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Throwable;
 
 use function array_keys;
 use function array_map;
@@ -1302,6 +1311,75 @@ final class FactoryTest extends TestCase
         self::assertSame(['profile-1', 'decorated'], $store->streams());
     }
 
+    public function testSubscriberMiddlewaresWrapTheSubscribers(): void
+    {
+        /** @var ArrayObject<int, string> $log */
+        $log = new ArrayObject();
+
+        $subscriber = new #[Subscriber('profile', RunMode::FromBeginning)]
+        class ($log) {
+            public function __construct(
+                private readonly ArrayObject $log,
+            ) {
+            }
+
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(ProfileVisited $event): void
+            {
+                $this->log[] = 'subscriber';
+            }
+        };
+
+        $middleware = new class ($log) implements SubscriberMiddleware {
+            public function __construct(
+                private readonly ArrayObject $log,
+            ) {
+            }
+
+            public function handle(SubscriberCall $call, Closure $next): void
+            {
+                $this->log[] = 'object';
+                $next();
+            }
+        };
+
+        $serviceMiddleware = new class ($log) implements SubscriberMiddleware {
+            public function __construct(
+                private readonly ArrayObject $log,
+            ) {
+            }
+
+            public function handle(SubscriberCall $call, Closure $next): void
+            {
+                $this->log[] = 'service';
+                $next();
+            }
+        };
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'subscription' => [
+                'subscribers' => [$subscriber],
+                'store' => ['type' => 'in_memory'],
+                'middlewares' => [$middleware, 'app.subscriber_middleware'],
+            ],
+            'services' => ['app.subscriber_middleware' => $serviceMiddleware],
+        ];
+        $container = Factory::create($configuration);
+
+        $container->get(Store::class)->save(
+            Message::create(new ProfileVisited(ProfileId::fromString('1')))
+                ->withHeader(new StreamNameHeader('profile-1')),
+        );
+
+        $engine = $container->get(SubscriptionEngine::class);
+        $engine->execute(new Setup());
+        $engine->execute(new Boot());
+
+        self::assertSame(['object', 'service', 'subscriber'], $log->getArrayCopy());
+    }
+
     public function testSubscribersCanLookupMessages(): void
     {
         $subscriber = new #[Subscriber('profile', RunMode::FromBeginning)]
@@ -1342,5 +1420,56 @@ final class FactoryTest extends TestCase
         self::assertNotNull($subscriber->messages);
         self::assertCount(1, $subscriber->messages);
         self::assertSame($first, $subscriber->messages[0]->event());
+    }
+
+    public function testSubscriberMiddlewaresWrapTheFailedMethod(): void
+    {
+        $subscriber = new #[Subscriber('profile', RunMode::FromBeginning)]
+        #[RetryStrategyName('no_retry')]
+        class {
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(ProfileVisited $event): void
+            {
+                throw new RuntimeException('ERROR');
+            }
+
+            #[OnFailed]
+            public function onFailed(Message $message, Throwable $throwable): void
+            {
+            }
+        };
+
+        $middleware = new class implements SubscriberMiddleware {
+            /** @var list<SubscriberCallType> */
+            public array $types = [];
+
+            public function handle(SubscriberCall $call, Closure $next): void
+            {
+                $this->types[] = $call->type;
+                $next();
+            }
+        };
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'subscription' => [
+                'subscribers' => [$subscriber],
+                'store' => ['type' => 'in_memory'],
+                'middlewares' => [$middleware],
+            ],
+        ];
+        $container = Factory::create($configuration);
+
+        $container->get(Store::class)->save(
+            Message::create(new ProfileVisited(ProfileId::fromString('1')))
+                ->withHeader(new StreamNameHeader('profile-1')),
+        );
+
+        $engine = $container->get(SubscriptionEngine::class);
+        $engine->execute(new Setup());
+        $engine->execute(new Boot());
+
+        self::assertSame([SubscriberCallType::Subscribe, SubscriberCallType::Failed], $middleware->types);
     }
 }

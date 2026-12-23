@@ -81,6 +81,7 @@ final class ConfigurationTest extends TestCase
                     'event_filtered_message_loader' => ['enabled' => false],
                     'event_emitter' => ['enabled' => false],
                     'argument_resolvers' => [],
+                    'middlewares' => [],
                     'cleanup_task_handlers' => [],
                 ],
                 'dcb' => ['enabled' => false],
@@ -157,6 +158,16 @@ final class ConfigurationTest extends TestCase
         self::assertSame(
             ['table_name' => 'my_event_store', 'custom_option' => ['foo' => 'bar']],
             $config['store']['options'],
+        );
+    }
+
+    public function testTreeDescribesTheConfiguration(): void
+    {
+        $config = ['connection' => ['url' => 'sqlite3:///:memory:']];
+
+        self::assertSame(
+            Configuration::normalize($config),
+            ConfigurationNormalizer::normalize(Configuration::tree(), $config, 'event_sourcing'),
         );
     }
 

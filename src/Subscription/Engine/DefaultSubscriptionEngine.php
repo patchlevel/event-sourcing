@@ -60,7 +60,10 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine
     /** @var array<class-string<Command>, Handler> */
     private readonly array $handlers;
 
-    /** @param iterable<ArgumentResolver> $argumentResolvers */
+    /**
+     * @param iterable<ArgumentResolver>     $argumentResolvers
+     * @param iterable<SubscriberMiddleware> $subscriberMiddlewares the first one is the outermost
+     */
     public function __construct(
         private readonly MessageLoader $messageLoader,
         SubscriptionStore $subscriptionStore,
@@ -70,6 +73,7 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine
         private readonly Cleaner|null $cleaner = null,
         private readonly EventDispatcherInterface $eventDispatcher = new EventDispatcher(),
         iterable $argumentResolvers = [],
+        iterable $subscriberMiddlewares = [],
     ) {
         $this->subscriptionManager = new SubscriptionManager($subscriptionStore, $this->logger);
 
@@ -89,12 +93,14 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine
         );
 
         $batchManager = new BatchManager();
+        $middlewareChain = new SubscriberMiddlewareChain($subscriberMiddlewares);
 
         $messageProcessor = new MessageProcessor(
             $this->subscriberRepository,
             $this->eventDispatcher,
             [new BatchArgumentResolver($batchManager), ...$argumentResolvers],
             $this->logger,
+            $middlewareChain,
         );
 
         $runner = new SubscriptionRunner(
@@ -174,6 +180,7 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine
             $this->subscriptionManager,
             $this->subscriberRepository,
             $this->logger,
+            $middlewareChain,
         );
 
         $this->eventDispatcher->addSubscriber(

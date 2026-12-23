@@ -46,6 +46,7 @@ final class MessageProcessor
         private readonly EventDispatcherInterface $eventDispatcher,
         iterable $argumentResolvers = [],
         private readonly LoggerInterface|null $logger = null,
+        private readonly SubscriberMiddlewareChain $middlewareChain = new SubscriberMiddlewareChain(),
     ) {
         $this->argumentResolvers = array_merge(
             // the check for array is required before PHP 8.2
@@ -121,18 +122,19 @@ final class MessageProcessor
 
             $this->eventDispatcher->dispatch(new OnHandleMessage($subscription, $message));
 
-            $context = new ArgumentResolverContext($message, $subscription, $subscriber->metadata());
+            $metadata = $subscriber->metadata();
+            $context = new ArgumentResolverContext($message, $subscription, $metadata);
 
-            foreach ($subscribeMethods as $subscribeMethod) {
-                $arguments = $this->resolveArguments(
-                    $subscription->subscriberId(),
-                    $message->event()::class,
-                    $subscriber->subscriber()::class,
-                    $subscribeMethod,
-                    $context,
+            if ($this->middlewareChain->isEmpty()) {
+                $this->invoke($subscribeMethods, $message, $subscription, $subscriber, $context);
+            } else {
+                // the arguments are resolved inside the middlewares, an event emitter belongs to their scope
+                $this->middlewareChain->run(
+                    new SubscriberCall($message, $subscription, $metadata),
+                    function () use ($subscribeMethods, $message, $subscription, $subscriber, $context): void {
+                        $this->invoke($subscribeMethods, $message, $subscription, $subscriber, $context);
+                    },
                 );
-
-                $subscriber->subscriber()->{$subscribeMethod->name}(...$arguments);
             }
         } catch (Throwable $e) {
             return $this->error($index, $message, $subscription, $subscriber, $e);
@@ -154,6 +156,30 @@ final class MessageProcessor
         );
 
         return null;
+    }
+
+    /**
+     * @param list<SubscribeMethodMetadata>      $subscribeMethods
+     * @param MetadataSubscriberAccessor<object> $subscriber
+     */
+    private function invoke(
+        array $subscribeMethods,
+        Message $message,
+        Subscription $subscription,
+        MetadataSubscriberAccessor $subscriber,
+        ArgumentResolverContext $context,
+    ): void {
+        foreach ($subscribeMethods as $subscribeMethod) {
+            $arguments = $this->resolveArguments(
+                $subscription->subscriberId(),
+                $message->event()::class,
+                $subscriber->subscriber()::class,
+                $subscribeMethod,
+                $context,
+            );
+
+            $subscriber->subscriber()->{$subscribeMethod->name}(...$arguments);
+        }
     }
 
     /**

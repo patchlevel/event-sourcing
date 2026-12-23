@@ -312,6 +312,7 @@ $container = Factory::create([
         'event_filtered_message_loader' => false,
         'event_emitter' => false,
         'argument_resolvers' => [],
+        'middlewares' => [],
         'cleanup_task_handlers' => [],
     ],
     'dcb' => false,
