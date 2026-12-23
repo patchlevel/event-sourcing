@@ -85,6 +85,10 @@
           "file": "causation.md"
         },
         {
+          "title": "OpenTelemetry",
+          "file": "opentelemetry.md"
+        },
+        {
           "title": "Split Stream",
           "file": "split-stream.md"
         },

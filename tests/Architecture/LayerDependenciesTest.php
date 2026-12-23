@@ -153,8 +153,9 @@ final class LayerDependenciesTest
             [
                 $this->layer('Aggregate'),
                 $this->layer('Attribute'),
-                // the headers of the causation are internal headers
+                // the headers of the causation and of the trace are internal headers
                 $this->layer('Causation\Header'),
+                $this->layer('OpenTelemetry\Header'),
                 $this->metadataLayer(),
                 $this->layer('Store'),
             ],
@@ -169,6 +170,27 @@ final class LayerDependenciesTest
                 $this->layer('Attribute'),
                 $this->layer('Message'),
                 $this->metadataLayer(),
+                $this->layer('Subscription'),
+            ],
+        );
+    }
+
+    public function testOpenTelemetryCanOnlyDependOnAllowedLayers(): Rule
+    {
+        return $this->layerCanOnlyDependOnAllowedLayers(
+            $this->layer('OpenTelemetry'),
+            [
+                $this->layer('Aggregate'),
+                $this->layer('Causation'),
+                $this->layer('CommandBus'),
+                $this->layer('DecisionModel'),
+                $this->layer('EventBus'),
+                $this->layer('Identifier'),
+                $this->layer('Message'),
+                $this->layer('Metadata\AggregateRoot'),
+                $this->layer('QueryBus'),
+                $this->layer('Repository'),
+                $this->layer('Store'),
                 $this->layer('Subscription'),
             ],
         );
