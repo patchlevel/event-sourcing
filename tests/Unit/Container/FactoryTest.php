@@ -18,6 +18,13 @@ use Patchlevel\EventSourcing\Attribute\OnFailed;
 use Patchlevel\EventSourcing\Attribute\RetryStrategy as RetryStrategyName;
 use Patchlevel\EventSourcing\Attribute\Subscribe;
 use Patchlevel\EventSourcing\Attribute\Subscriber;
+use Patchlevel\EventSourcing\Causation\CausationCommandBus;
+use Patchlevel\EventSourcing\Causation\CausationConsumer;
+use Patchlevel\EventSourcing\Causation\CausationContext;
+use Patchlevel\EventSourcing\Causation\Cause;
+use Patchlevel\EventSourcing\Causation\CauseType;
+use Patchlevel\EventSourcing\Causation\Header\CausationHeader;
+use Patchlevel\EventSourcing\Causation\Header\CorrelationHeader;
 use Patchlevel\EventSourcing\Clock\FrozenClock;
 use Patchlevel\EventSourcing\Clock\SystemClock;
 use Patchlevel\EventSourcing\CommandBus\CommandBus;
@@ -49,7 +56,10 @@ use Patchlevel\EventSourcing\EventBus\DefaultConsumer;
 use Patchlevel\EventSourcing\EventBus\DefaultEventBus;
 use Patchlevel\EventSourcing\EventBus\EventBus;
 use Patchlevel\EventSourcing\EventBus\ListenerProvider;
+use Patchlevel\EventSourcing\Message\Context\ChainContextPropagator;
+use Patchlevel\EventSourcing\Message\Context\ContextPropagator;
 use Patchlevel\EventSourcing\Message\Decorator\ChainMessageDecorator;
+use Patchlevel\EventSourcing\Message\Decorator\ContextDecorator;
 use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Message\Serializer\DefaultHeadersSerializer;
@@ -71,6 +81,7 @@ use Patchlevel\EventSourcing\Projection\ProjectionBuilder;
 use Patchlevel\EventSourcing\Projection\StoreProjectionBuilder;
 use Patchlevel\EventSourcing\QueryBus\QueryBus;
 use Patchlevel\EventSourcing\QueryBus\SyncQueryBus;
+use Patchlevel\EventSourcing\Repository\AggregateOutdated;
 use Patchlevel\EventSourcing\Repository\DefaultRepositoryManager;
 use Patchlevel\EventSourcing\Repository\MessageDecorator\SplitStreamDecorator;
 use Patchlevel\EventSourcing\Repository\RepositoryManager;
@@ -89,11 +100,13 @@ use Patchlevel\EventSourcing\Snapshot\AdapterRepository;
 use Patchlevel\EventSourcing\Snapshot\DefaultSnapshotStore;
 use Patchlevel\EventSourcing\Snapshot\SnapshotStore;
 use Patchlevel\EventSourcing\Store\Dbal\PostgreSQLPlatform;
+use Patchlevel\EventSourcing\Store\Header\EventIdHeader;
 use Patchlevel\EventSourcing\Store\Header\StreamNameHeader;
 use Patchlevel\EventSourcing\Store\Header\TagsHeader;
 use Patchlevel\EventSourcing\Store\ReadOnlyStore;
 use Patchlevel\EventSourcing\Store\Store;
 use Patchlevel\EventSourcing\Store\StreamDoctrineDbalStore;
+use Patchlevel\EventSourcing\Store\StreamStartHeader;
 use Patchlevel\EventSourcing\Store\TaggableDoctrineDbalStore;
 use Patchlevel\EventSourcing\Subscription\Cleanup\Cleaner;
 use Patchlevel\EventSourcing\Subscription\Cleanup\Dbal\DropTableTask;
@@ -127,11 +140,13 @@ use Patchlevel\EventSourcing\Tests\Unit\Container\Fixture\ArrayContainer;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\CreateProfile;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\Email;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\OtherQueryProfile;
+use Patchlevel\EventSourcing\Tests\Unit\Fixture\Profile;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileCreated;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileId;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileVisited;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\QueryAnsweringProjection;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\QueryProfile;
+use Patchlevel\EventSourcing\Tests\Unit\Fixture\SplittingEvent;
 use Patchlevel\Hydrator\Extension\Cryptography\BaseCryptographer;
 use Patchlevel\Hydrator\Extension\Cryptography\Cipher\CipherKeyFactory;
 use Patchlevel\Hydrator\Extension\Cryptography\Cryptographer;
@@ -152,6 +167,7 @@ use Throwable;
 
 use function array_keys;
 use function array_map;
+use function count;
 use function is_string;
 use function strtolower;
 
@@ -187,7 +203,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(DebugCommand::class, $container->get(DebugCommand::class));
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
-        self::assertInstanceOf(InstantRetryCommandBus::class, $container->get(CommandBus::class));
+        self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
         self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(StoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
@@ -244,7 +260,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(DebugCommand::class, $container->get(DebugCommand::class));
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
-        self::assertInstanceOf(InstantRetryCommandBus::class, $container->get(CommandBus::class));
+        self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
         self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(StoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
@@ -300,7 +316,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(DebugCommand::class, $container->get(DebugCommand::class));
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
-        self::assertInstanceOf(InstantRetryCommandBus::class, $container->get(CommandBus::class));
+        self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
         self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(GapResolverStoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
@@ -354,7 +370,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(DebugCommand::class, $container->get(DebugCommand::class));
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
-        self::assertInstanceOf(InstantRetryCommandBus::class, $container->get(CommandBus::class));
+        self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
         self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(GapResolverStoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
@@ -410,7 +426,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(DebugCommand::class, $container->get(DebugCommand::class));
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
-        self::assertInstanceOf(InstantRetryCommandBus::class, $container->get(CommandBus::class));
+        self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
         self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(GapResolverStoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
@@ -468,11 +484,11 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(DebugCommand::class, $container->get(DebugCommand::class));
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
-        self::assertInstanceOf(InstantRetryCommandBus::class, $container->get(CommandBus::class));
+        self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
         self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(GapResolverStoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertInstanceOf(AttributeListenerProvider::class, $container->get(ListenerProvider::class));
-        self::assertInstanceOf(DefaultConsumer::class, $container->get(Consumer::class));
+        self::assertInstanceOf(CausationConsumer::class, $container->get(Consumer::class));
         self::assertInstanceOf(DefaultEventBus::class, $container->get(EventBus::class));
         self::assertFalse($container->has(SnapshotStore::class));
         self::assertInstanceOf(RetryStrategyRepository::class, $container->get(RetryStrategyRepository::class));
@@ -524,7 +540,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(DebugCommand::class, $container->get(DebugCommand::class));
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
-        self::assertInstanceOf(InstantRetryCommandBus::class, $container->get(CommandBus::class));
+        self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
         self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(GapResolverStoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
@@ -579,7 +595,7 @@ final class FactoryTest extends TestCase
         self::assertInstanceOf(DebugCommand::class, $container->get(DebugCommand::class));
         self::assertInstanceOf(ChainMessageDecorator::class, $container->get(MessageDecorator::class));
         self::assertInstanceOf(SplitStreamDecorator::class, $container->get(SplitStreamDecorator::class));
-        self::assertInstanceOf(InstantRetryCommandBus::class, $container->get(CommandBus::class));
+        self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
         self::assertInstanceOf(SyncQueryBus::class, $container->get(QueryBus::class));
         self::assertInstanceOf(GapResolverStoreMessageLoader::class, $container->get(MessageLoader::class));
         self::assertFalse($container->has(ListenerProvider::class));
@@ -742,6 +758,8 @@ final class FactoryTest extends TestCase
                 EventRegistry::class,
                 CipherKeyStore::class,
                 Cryptographer::class,
+                CausationContext::class,
+                ContextPropagator::class,
             ],
             array_keys($services),
         );
@@ -999,6 +1017,20 @@ final class FactoryTest extends TestCase
         self::assertFalse($container->has(EventAppender::class));
     }
 
+    public function testAggregateEventsCanSplitTheStream(): void
+    {
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+        ];
+        $container = Factory::create($configuration);
+
+        $message = $container->get(MessageDecorator::class)(
+            Message::create(new SplittingEvent(Email::fromString('info@patchlevel.de'), 1)),
+        );
+
+        self::assertTrue($message->hasHeader(StreamStartHeader::class));
+    }
+
     public function testInMemoryStoreProvidesDecisionModel(): void
     {
         $configuration = [
@@ -1251,6 +1283,7 @@ final class FactoryTest extends TestCase
             'connection' => ['url' => 'sqlite3:///:memory:'],
             'store' => ['type' => 'in_memory'],
             'dcb' => true,
+            'causation' => false,
             'message_decorators' => [$decorator],
         ];
         $container = Factory::create($configuration);
@@ -1291,6 +1324,7 @@ final class FactoryTest extends TestCase
                 'store' => ['type' => 'in_memory'],
                 'event_emitter' => true,
             ],
+            'causation' => false,
             'message_decorators' => [$decorator],
         ];
         $container = Factory::create($configuration);
@@ -1471,5 +1505,297 @@ final class FactoryTest extends TestCase
         $engine->execute(new Boot());
 
         self::assertSame([SubscriberCallType::Subscribe, SubscriberCallType::Failed], $middleware->types);
+    }
+
+    public function testCausationIsAddedToTheEventsOfAnAggregate(): void
+    {
+        $decorator = new class () implements MessageDecorator {
+            public bool $hasContext = false;
+
+            public function __invoke(Message $message): Message
+            {
+                $this->hasContext = $message->hasHeader(EventIdHeader::class)
+                    && $message->hasHeader(CorrelationHeader::class);
+
+                return $message;
+            }
+        };
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'message_decorators' => [$decorator],
+        ];
+        $container = Factory::create($configuration);
+
+        $scope = $container->get(CausationContext::class)->enter(Cause::external('k', 'request'));
+        $message = $container->get(MessageDecorator::class)(
+            Message::create(new ProfileVisited(ProfileId::fromString('1'))),
+        );
+        $scope->close();
+
+        self::assertInstanceOf(ChainContextPropagator::class, $container->get(ContextPropagator::class));
+        self::assertTrue($message->hasHeader(EventIdHeader::class));
+        self::assertEquals(new CorrelationHeader('k'), $message->header(CorrelationHeader::class));
+        self::assertEquals(
+            new CausationHeader('k', CauseType::External, 'request'),
+            $message->header(CausationHeader::class),
+        );
+        self::assertTrue($decorator->hasContext);
+    }
+
+    public function testCausationIsAddedToTheEventsOfADecision(): void
+    {
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'dcb' => true,
+        ];
+        $container = Factory::create($configuration);
+
+        $scope = $container->get(CausationContext::class)->enter(Cause::external('k', 'request'));
+        $container->get(EventAppender::class)->append([new ProfileVisited(ProfileId::fromString('1'))]);
+        $scope->close();
+
+        $messages = $container->get(Store::class)->load()->toList();
+
+        self::assertCount(1, $messages);
+        self::assertEquals(new CorrelationHeader('k'), $messages[0]->header(CorrelationHeader::class));
+        self::assertEquals(
+            new CausationHeader('k', CauseType::External, 'request'),
+            $messages[0]->header(CausationHeader::class),
+        );
+    }
+
+    public function testTheProcessedEventIsTheCauseOfTheEmittedEvents(): void
+    {
+        $subscriber = new #[Subscriber('emitting', RunMode::FromBeginning)]
+        class () {
+            #[Subscribe(ProfileCreated::class)]
+            public function onProfileCreated(EventEmitter $emitter): void
+            {
+                $emitter->emit([new ProfileVisited(ProfileId::fromString('2'))]);
+            }
+        };
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'subscription' => [
+                'subscribers' => [$subscriber],
+                'store' => ['type' => 'in_memory'],
+                'event_emitter' => true,
+            ],
+        ];
+        $container = Factory::create($configuration);
+
+        $engine = $container->get(SubscriptionEngine::class);
+        $engine->execute(new Setup());
+        $engine->execute(new Boot());
+
+        $store = $container->get(Store::class);
+        $store->save(
+            Message::create(new ProfileCreated(ProfileId::fromString('1'), Email::fromString('info@patchlevel.de')))
+                ->withHeader(new StreamNameHeader('profile-1'))
+                ->withHeader(new EventIdHeader('e1'))
+                ->withHeader(new CorrelationHeader('k')),
+        );
+
+        $engine->execute(new Run());
+
+        $messages = $store->load()->toList();
+
+        self::assertCount(2, $messages);
+        self::assertEquals(new CorrelationHeader('k'), $messages[1]->header(CorrelationHeader::class));
+        self::assertEquals(
+            new CausationHeader('e1', CauseType::Event, null, 'emitting'),
+            $messages[1]->header(CausationHeader::class),
+        );
+        self::assertNull($container->get(CausationContext::class)->current());
+    }
+
+    public function testARetriedCommandKeepsItsId(): void
+    {
+        $handler = new class () {
+            public CausationContext|null $context = null;
+
+            /** @var list<Cause|null> */
+            public array $causes = [];
+
+            #[Handle]
+            public function handle(CreateProfile $command): void
+            {
+                $this->causes[] = $this->context?->current();
+
+                if (count($this->causes) === 1) {
+                    throw new AggregateOutdated(Profile::class, $command->id);
+                }
+            }
+        };
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'command_bus' => ['handlers' => [$handler]],
+        ];
+        $container = Factory::create($configuration);
+        $handler->context = $container->get(CausationContext::class);
+
+        $command = new CreateProfile(ProfileId::fromString('1'), 'John');
+        $container->get(CommandBus::class)->dispatch($command);
+
+        self::assertCount(2, $handler->causes);
+        self::assertInstanceOf(Cause::class, $handler->causes[0]);
+        self::assertSame($handler->causes[0], $handler->causes[1]);
+        self::assertTrue($handler->causes[0]->isFor($command));
+        self::assertNull($handler->causes[0]->parent);
+    }
+
+    public function testCausationCommandBusWithoutInstantRetry(): void
+    {
+        $handler = new class () {
+            public CausationContext|null $context = null;
+            public Cause|null $cause = null;
+
+            #[Handle]
+            public function handle(CreateProfile $command): void
+            {
+                $this->cause = $this->context?->current();
+            }
+        };
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'command_bus' => ['handlers' => [$handler], 'instant_retry' => false],
+        ];
+        $container = Factory::create($configuration);
+        $handler->context = $container->get(CausationContext::class);
+
+        $command = new CreateProfile(ProfileId::fromString('1'), 'John');
+        $container->get(CommandBus::class)->dispatch($command);
+
+        self::assertInstanceOf(CausationCommandBus::class, $container->get(CommandBus::class));
+        self::assertFalse($container->has(InstantRetryCommandBus::class));
+        self::assertTrue($handler->cause?->isFor($command));
+    }
+
+    public function testTheConsumedEventIsTheCauseForTheListenersOfTheEventBus(): void
+    {
+        $listener = new class () {
+            public CausationContext|null $context = null;
+            public Cause|null $cause = null;
+
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(Message $message): void
+            {
+                $this->cause = $this->context?->current();
+            }
+        };
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'event_bus' => ['listeners' => [$listener]],
+        ];
+        $container = Factory::create($configuration);
+        $listener->context = $container->get(CausationContext::class);
+
+        $container->get(EventBus::class)->dispatch(
+            Message::create(new ProfileVisited(ProfileId::fromString('1')))->withHeader(new EventIdHeader('e1')),
+        );
+
+        self::assertSame('e1', $listener->cause?->id);
+        self::assertSame(CauseType::Event, $listener->cause->type);
+        self::assertSame('event_bus', $listener->cause->handler);
+    }
+
+    public function testCausationCanBeDisabled(): void
+    {
+        $subscriber = new #[Subscriber('profile', RunMode::FromBeginning)]
+        class () {
+            public int $called = 0;
+
+            #[Subscribe(ProfileVisited::class)]
+            public function onProfileVisited(): void
+            {
+                $this->called++;
+            }
+        };
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'store' => ['type' => 'in_memory'],
+            'event_bus' => true,
+            'subscription' => ['subscribers' => [$subscriber], 'store' => ['type' => 'in_memory']],
+            'causation' => false,
+        ];
+        $container = Factory::create($configuration);
+
+        $message = $container->get(MessageDecorator::class)(
+            Message::create(new ProfileVisited(ProfileId::fromString('1'))),
+        );
+
+        $container->get(Store::class)->save($message->withHeader(new StreamNameHeader('profile-1')));
+
+        $engine = $container->get(SubscriptionEngine::class);
+        $engine->execute(new Setup());
+        $engine->execute(new Boot());
+
+        self::assertSame([], $message->headers());
+        self::assertSame(1, $subscriber->called);
+        self::assertFalse($container->has(CausationContext::class));
+        self::assertFalse($container->has(ContextPropagator::class));
+        self::assertFalse($container->has(ContextDecorator::class));
+        self::assertInstanceOf(InstantRetryCommandBus::class, $container->get(CommandBus::class));
+        self::assertInstanceOf(DefaultConsumer::class, $container->get(Consumer::class));
+    }
+
+    public function testCustomContextPropagators(): void
+    {
+        $tags = new TagsHeader(['tenant']);
+
+        $propagator = $this->createMock(ContextPropagator::class);
+        $propagator->expects($this->once())->method('inject')->with()->willReturn([$tags]);
+
+        $servicePropagator = $this->createMock(ContextPropagator::class);
+        $servicePropagator->expects($this->once())->method('inject')->with()->willReturn([]);
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'context_propagators' => [$propagator, 'app.propagator'],
+            'services' => ['app.propagator' => $servicePropagator],
+        ];
+        $container = Factory::create($configuration);
+
+        $scope = $container->get(CausationContext::class)->enter(Cause::external('k', 'request'));
+        $message = $container->get(MessageDecorator::class)(
+            Message::create(new ProfileVisited(ProfileId::fromString('1'))),
+        );
+        $scope->close();
+
+        self::assertEquals(new CorrelationHeader('k'), $message->header(CorrelationHeader::class));
+        self::assertSame($tags, $message->header(TagsHeader::class));
+    }
+
+    public function testCustomContextPropagatorsWithoutCausation(): void
+    {
+        $tags = new TagsHeader(['tenant']);
+
+        $propagator = $this->createMock(ContextPropagator::class);
+        $propagator->expects($this->once())->method('inject')->with()->willReturn([$tags]);
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'causation' => false,
+            'context_propagators' => [$propagator],
+        ];
+        $container = Factory::create($configuration);
+
+        $message = $container->get(MessageDecorator::class)(
+            Message::create(new ProfileVisited(ProfileId::fromString('1'))),
+        );
+
+        self::assertFalse($container->has(CausationContext::class));
+        self::assertInstanceOf(ChainContextPropagator::class, $container->get(ContextPropagator::class));
+        self::assertTrue($message->hasHeader(EventIdHeader::class));
+        self::assertSame($tags, $message->header(TagsHeader::class));
+        self::assertCount(2, $message->headers());
     }
 }

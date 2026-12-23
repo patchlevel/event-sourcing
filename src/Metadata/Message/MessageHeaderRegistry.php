@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Metadata\Message;
 
+use Patchlevel\EventSourcing\Causation\Header\CausationHeader;
+use Patchlevel\EventSourcing\Causation\Header\CorrelationHeader;
 use Patchlevel\EventSourcing\Store\ArchivedHeader;
 use Patchlevel\EventSourcing\Store\Header\EventIdHeader;
 use Patchlevel\EventSourcing\Store\Header\IndexHeader;
@@ -86,6 +88,8 @@ final class MessageHeaderRegistry
             'eventId' => EventIdHeader::class,
             'index' => IndexHeader::class,
             'tags' => TagsHeader::class,
+            'correlation' => CorrelationHeader::class,
+            'causation' => CausationHeader::class,
         ];
 
         return new self($headerNameToClassMap + $internalHeaders);
