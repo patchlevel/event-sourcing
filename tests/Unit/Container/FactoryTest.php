@@ -1815,7 +1815,6 @@ final class FactoryTest extends TestCase
         $container->get(CommandBus::class)->dispatch(new CreateProfile(ProfileId::fromString('1'), 'John'));
 
         self::assertInstanceOf(TracingCommandBus::class, $container->get(CommandBus::class));
-        self::assertInstanceOf(ChainContextPropagator::class, $container->get(ContextPropagator::class));
         self::assertCount(1, $provider->spans);
         self::assertSame(['patchlevel.command.class' => CreateProfile::class], $provider->spans[0]->attributes);
     }
@@ -1842,6 +1841,33 @@ final class FactoryTest extends TestCase
         self::assertEquals(
             new TraceHeader('00-00000000000000000000000000000001-0000000000000001-01'),
             $message->header(TraceHeader::class),
+        );
+    }
+
+    public function testTheActiveTraceIsAddedToTheEventsWithoutCausation(): void
+    {
+        $provider = new RecordingTracerProvider();
+
+        $configuration = [
+            'connection' => ['url' => 'sqlite3:///:memory:'],
+            'causation' => false,
+        ];
+        $container = Factory::create($configuration);
+
+        $scope = $provider->getTracer('test')->spanBuilder('request')->startSpan()->activate();
+
+        try {
+            $message = $container->get(MessageDecorator::class)(
+                Message::create(new ProfileVisited(ProfileId::fromString('1'))),
+            );
+        } finally {
+            $scope->detach();
+        }
+
+        // without the causation the event gets its id in the store
+        self::assertEquals(
+            [new TraceHeader('00-00000000000000000000000000000001-0000000000000001-01')],
+            $message->headers(),
         );
     }
 

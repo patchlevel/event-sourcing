@@ -171,6 +171,63 @@ final class TracingMiddlewareTest extends TestCase
         self::assertSame([], $provider->spans[1]->links);
     }
 
+    public function testTheTraceStateOfTheEventIsKept(): void
+    {
+        $provider = new RecordingTracerProvider();
+        $middleware = new TracingMiddleware($provider);
+
+        $message = Message::create(new ProfileVisited(ProfileId::fromString('1')))
+            ->withHeader(new TraceHeader('00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01', 'vendor=value'));
+
+        $middleware->handle(
+            new SubscriberCall($message, new Subscription('mailer', 'processor'), new SubscriberMetadata('mailer')),
+            static function (): void {
+            },
+        );
+
+        self::assertCount(1, $provider->spans);
+        self::assertSame('b7ad6b7169203331', $provider->spans[0]->parent?->getSpanId());
+        self::assertSame('value', $provider->spans[0]->parent->getTraceState()?->get('vendor'));
+    }
+
+    public function testAnUnsampledTraceOfTheEventStaysUnsampled(): void
+    {
+        $provider = new RecordingTracerProvider();
+        $middleware = new TracingMiddleware($provider);
+
+        $message = Message::create(new ProfileVisited(ProfileId::fromString('1')))
+            ->withHeader(new TraceHeader('00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00'));
+
+        $middleware->handle(
+            new SubscriberCall($message, new Subscription('mailer', 'processor'), new SubscriberMetadata('mailer')),
+            static function (): void {
+            },
+        );
+
+        self::assertCount(1, $provider->spans);
+        self::assertSame('b7ad6b7169203331', $provider->spans[0]->parent?->getSpanId());
+        self::assertFalse($provider->spans[0]->parent->isSampled());
+    }
+
+    public function testAnInvalidTraceOfTheEventStartsANewTrace(): void
+    {
+        $provider = new RecordingTracerProvider();
+        $middleware = new TracingMiddleware($provider);
+
+        $message = Message::create(new ProfileVisited(ProfileId::fromString('1')))
+            ->withHeader(new TraceHeader('invalid'));
+
+        $middleware->handle(
+            new SubscriberCall($message, new Subscription('mailer', 'processor'), new SubscriberMetadata('mailer')),
+            static function (): void {
+            },
+        );
+
+        self::assertCount(1, $provider->spans);
+        self::assertNull($provider->spans[0]->parent);
+        self::assertSame([], $provider->spans[0]->links);
+    }
+
     public function testTheSubscriberWinsOverItsGroupAndTheGroupOverTheDefault(): void
     {
         $provider = new RecordingTracerProvider();

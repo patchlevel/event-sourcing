@@ -119,14 +119,13 @@ You can pass your own `TracerProviderInterface` as an argument to each of them.
 
 ```php
 use Patchlevel\EventSourcing\CommandBus\CommandBus;
-use Patchlevel\EventSourcing\Message\Decorator\ContextDecorator;
+use Patchlevel\EventSourcing\OpenTelemetry\TraceDecorator;
 use Patchlevel\EventSourcing\OpenTelemetry\TraceParent;
-use Patchlevel\EventSourcing\OpenTelemetry\TracePropagator;
 use Patchlevel\EventSourcing\OpenTelemetry\TracingCommandBus;
 use Patchlevel\EventSourcing\OpenTelemetry\TracingMiddleware;
 
 // adds the trace header to the events
-$messageDecorator = new ContextDecorator(new TracePropagator());
+$messageDecorator = new TraceDecorator();
 
 // creates a span for every call of a subscriber
 $subscriberMiddleware = new TracingMiddleware(
@@ -138,30 +137,27 @@ $subscriberMiddleware = new TracingMiddleware(
 /** @var CommandBus $commandBus */
 $commandBus = new TracingCommandBus($commandBus);
 ```
-The `ContextDecorator` is a [message decorator](message-decorator.md), the `TracingMiddleware` is a
+The `TraceDecorator` is a [message decorator](message-decorator.md), the `TracingMiddleware` is a
 [subscriber middleware](subscription.md#subscriber-middleware) of the subscription engine.
 
-If you use the [causation](causation.md) too, combine both propagators and put the `TracingCommandBus`
+If you use the [causation](causation.md) too, chain both decorators and put the `TracingCommandBus`
 inside of the `CausationCommandBus`. Then the span of a command knows its id and the correlation id.
 
 ```php
 use Patchlevel\EventSourcing\Causation\CausationCommandBus;
 use Patchlevel\EventSourcing\Causation\CausationContext;
-use Patchlevel\EventSourcing\Causation\CausationPropagator;
+use Patchlevel\EventSourcing\Causation\CausationDecorator;
 use Patchlevel\EventSourcing\CommandBus\CommandBus;
-use Patchlevel\EventSourcing\Message\Context\ChainContextPropagator;
-use Patchlevel\EventSourcing\Message\Decorator\ContextDecorator;
-use Patchlevel\EventSourcing\OpenTelemetry\TracePropagator;
+use Patchlevel\EventSourcing\Message\Decorator\ChainMessageDecorator;
+use Patchlevel\EventSourcing\OpenTelemetry\TraceDecorator;
 use Patchlevel\EventSourcing\OpenTelemetry\TracingCommandBus;
 
 $causationContext = new CausationContext();
 
-$messageDecorator = new ContextDecorator(
-    new ChainContextPropagator([
-        new CausationPropagator($causationContext),
-        new TracePropagator(),
-    ]),
-);
+$messageDecorator = new ChainMessageDecorator([
+    new CausationDecorator($causationContext),
+    new TraceDecorator(),
+]);
 
 /** @var CommandBus $commandBus */
 $commandBus = new CausationCommandBus(
@@ -226,11 +222,6 @@ $container = Factory::create([
 :::warning
 The `groups` replace the default as a whole. If you configure your own groups and processors should
 still continue the trace, the group `processor` has to be one of them.
-:::
-
-:::note
-The `TracePropagator` is part of the `ContextPropagator` of the container.
-If you [propagate the context](causation.md#propagation) into a queue, the trace is carried along.
 :::
 
 ## Learn more

@@ -86,8 +86,8 @@ use Patchlevel\EventSourcing\Metadata\Message\MessageHeaderRegistry;
 use Patchlevel\EventSourcing\Metadata\Message\MessageHeaderRegistryFactory;
 use Patchlevel\EventSourcing\Metadata\Subscriber\AttributeSubscriberMetadataFactory;
 use Patchlevel\EventSourcing\Metadata\Subscriber\SubscriberMetadataFactory;
+use Patchlevel\EventSourcing\OpenTelemetry\TraceDecorator;
 use Patchlevel\EventSourcing\OpenTelemetry\TraceParent;
-use Patchlevel\EventSourcing\OpenTelemetry\TracePropagator;
 use Patchlevel\EventSourcing\OpenTelemetry\TracingCommandBus;
 use Patchlevel\EventSourcing\OpenTelemetry\TracingConsumer;
 use Patchlevel\EventSourcing\OpenTelemetry\TracingEventAppender;
@@ -589,7 +589,7 @@ final class Factory
     }
 
     /**
-     * The causation is added before the decorators of the user, so they can read it.
+     * The causation and the trace are added before the decorators of the user, so they can read them.
      *
      * @param NormalizedConfig $config
      *
@@ -600,6 +600,9 @@ final class Factory
         return [
             ...$container->has(CausationDecorator::class) ?
         [$container->get(CausationDecorator::class)] :
+        [],
+            ...$config['opentelemetry']['enabled'] ?
+        [new TraceDecorator()] :
         [],
             ...self::resolveServices($container, $config['message_decorators'], MessageDecorator::class),
         ];

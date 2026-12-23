@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Patchlevel\EventSourcing\OpenTelemetry;
 
 use Closure;
+use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
 use OpenTelemetry\API\Trace\Span;
 use OpenTelemetry\API\Trace\SpanKind;
 use OpenTelemetry\API\Trace\TracerProviderInterface;
 use OpenTelemetry\Context\Context;
+use OpenTelemetry\Context\ContextInterface;
 use Patchlevel\EventSourcing\Causation\Header\CausationHeader;
 use Patchlevel\EventSourcing\Causation\Header\CorrelationHeader;
 use Patchlevel\EventSourcing\OpenTelemetry\Header\TraceHeader;
@@ -90,7 +92,7 @@ final class TracingMiddleware implements SubscriberMiddleware
             ->setAttribute('patchlevel.event.class', $eventClass);
 
         if ($message->hasHeader(TraceHeader::class)) {
-            $context = TracePropagator::context($message->header(TraceHeader::class), Context::getRoot());
+            $context = self::context($message->header(TraceHeader::class));
 
             if ($traceParent === TraceParent::Child) {
                 $builder->setParent($context);
@@ -124,5 +126,17 @@ final class TracingMiddleware implements SubscriberMiddleware
         }
 
         Instrumentation::run($builder, $next);
+    }
+
+    /** A root context with the trace of the header as its span, the root context itself if the header is invalid. */
+    private static function context(TraceHeader $header): ContextInterface
+    {
+        $carrier = [TraceContextPropagator::TRACEPARENT => $header->traceparent];
+
+        if ($header->tracestate !== null) {
+            $carrier[TraceContextPropagator::TRACESTATE] = $header->tracestate;
+        }
+
+        return TraceContextPropagator::getInstance()->extract($carrier, null, Context::getRoot());
     }
 }
