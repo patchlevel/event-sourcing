@@ -6,7 +6,6 @@ namespace Patchlevel\EventSourcing\Container;
 
 use Closure;
 use Patchlevel\EventSourcing\CommandBus\HandlerProvider as CommandBusHandlerProvider;
-use Patchlevel\EventSourcing\Message\Context\ContextPropagator;
 use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Translator\Translator;
 use Patchlevel\EventSourcing\QueryBus\HandlerProvider as QueryBusHandlerProvider;
@@ -130,7 +129,6 @@ use function sprintf;
  *     },
  *     message_decorators?: list<MessageDecorator|string>,
  *     causation?: bool|array{enabled?: bool},
- *     context_propagators?: list<ContextPropagator|string>,
  *     services?: array<string, object|Closure(Container): object>,
  *     parameters?: array<string, mixed>,
  * }
@@ -223,7 +221,6 @@ use function sprintf;
  *     },
  *     message_decorators: list<MessageDecorator|string>,
  *     causation: array{enabled: bool},
- *     context_propagators: list<ContextPropagator|string>,
  *     services: array<string, object|Closure(Container): object>,
  *     parameters: array<string, mixed>,
  * }
@@ -427,7 +424,6 @@ final class Configuration
             ]),
             'message_decorators' => ConfigurationNormalizer::services(MessageDecorator::class),
             'causation' => ConfigurationNormalizer::toggle(true, []),
-            'context_propagators' => ConfigurationNormalizer::services(ContextPropagator::class),
             'services' => ConfigurationNormalizer::map(ConfigurationNormalizer::typed(
                 'object|\\Closure(\\Patchlevel\\EventSourcing\\Container\\Container): object',
                 ConfigurationNormalizer::object(),

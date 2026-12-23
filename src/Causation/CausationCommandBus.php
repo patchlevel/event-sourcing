@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Patchlevel\EventSourcing\Causation;
 
 use Patchlevel\EventSourcing\CommandBus\CommandBus;
-use Patchlevel\EventSourcing\Message\Context\IdGenerator;
-use Patchlevel\EventSourcing\Message\Context\Uuid7IdGenerator;
+use Ramsey\Uuid\Uuid;
 
 /**
  * Makes the dispatched command the cause of everything its handler does. It has to be the outermost command bus, so
@@ -17,7 +16,6 @@ final class CausationCommandBus implements CommandBus
     public function __construct(
         private readonly CommandBus $commandBus,
         private readonly CausationContext $context,
-        private readonly IdGenerator $idGenerator = new Uuid7IdGenerator(),
     ) {
     }
 
@@ -33,7 +31,7 @@ final class CausationCommandBus implements CommandBus
         }
 
         $this->context->run(
-            Cause::command($command, $this->idGenerator->generate(), $current),
+            Cause::command($command, Uuid::uuid7()->toString(), $current),
             function () use ($command): void {
                 $this->commandBus->dispatch($command);
             },

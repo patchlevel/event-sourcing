@@ -95,7 +95,6 @@ final class ConfigurationTest extends TestCase
                 ],
                 'message_decorators' => [],
                 'causation' => ['enabled' => true],
-                'context_propagators' => [],
                 'services' => [],
                 'parameters' => [],
             ],

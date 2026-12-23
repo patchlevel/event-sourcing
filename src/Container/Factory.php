@@ -23,8 +23,8 @@ use Doctrine\Migrations\Tools\Console\Command\StatusCommand;
 use Patchlevel\EventSourcing\Causation\CausationCommandBus;
 use Patchlevel\EventSourcing\Causation\CausationConsumer;
 use Patchlevel\EventSourcing\Causation\CausationContext;
+use Patchlevel\EventSourcing\Causation\CausationDecorator;
 use Patchlevel\EventSourcing\Causation\CausationMiddleware;
-use Patchlevel\EventSourcing\Causation\CausationPropagator;
 use Patchlevel\EventSourcing\Clock\FrozenClock;
 use Patchlevel\EventSourcing\Clock\SystemClock;
 use Patchlevel\EventSourcing\CommandBus\AggregateHandlerProvider;
@@ -66,10 +66,7 @@ use Patchlevel\EventSourcing\EventBus\DefaultEventBus;
 use Patchlevel\EventSourcing\EventBus\EventBus;
 use Patchlevel\EventSourcing\EventBus\ListenerProvider;
 use Patchlevel\EventSourcing\EventBus\Psr14EventBus;
-use Patchlevel\EventSourcing\Message\Context\ChainContextPropagator;
-use Patchlevel\EventSourcing\Message\Context\ContextPropagator;
 use Patchlevel\EventSourcing\Message\Decorator\ChainMessageDecorator;
-use Patchlevel\EventSourcing\Message\Decorator\ContextDecorator;
 use Patchlevel\EventSourcing\Message\Decorator\EventTagDecorator;
 use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Serializer\DefaultHeadersSerializer;
@@ -230,7 +227,6 @@ final class Factory
         CipherKeyStore::class,
         Cryptographer::class,
         CausationContext::class,
-        ContextPropagator::class,
     ];
 
     public const COMMAND_SERVICE_IDS = [
@@ -275,7 +271,7 @@ final class Factory
         self::configureLogger($config, $container);
         self::configureHydrator($config, $container);
         self::configureSerializer($config, $container);
-        self::configureContext($config, $container);
+        self::configureCausation($config, $container);
         self::configureMessageDecorator($config, $container);
         self::configureCommandBus($config, $container);
         self::configureEventBus($config, $container);
@@ -584,7 +580,7 @@ final class Factory
     }
 
     /**
-     * The context is added before the decorators of the user, so they can read it.
+     * The causation is added before the decorators of the user, so they can read it.
      *
      * @param NormalizedConfig $config
      *
@@ -593,8 +589,8 @@ final class Factory
     private static function customMessageDecorators(array $config, Container $container): array
     {
         return [
-            ...$container->has(ContextDecorator::class) ?
-        [$container->get(ContextDecorator::class)] :
+            ...$container->has(CausationDecorator::class) ?
+        [$container->get(CausationDecorator::class)] :
         [],
             ...self::resolveServices($container, $config['message_decorators'], MessageDecorator::class),
         ];
@@ -618,40 +614,18 @@ final class Factory
     }
 
     /** @param NormalizedConfig $config */
-    private static function configureContext(array $config, Container $container): void
+    private static function configureCausation(array $config, Container $container): void
     {
-        $causation = $config['causation']['enabled'];
-
-        if (!$causation && $config['context_propagators'] === []) {
+        if (!$config['causation']['enabled']) {
             return;
         }
 
-        if ($causation) {
-            // one instance for everything that opens a cause and everything that reads it
-            $container->bind(CausationContext::class, new CausationContext());
-            $container->bind(
-                CausationPropagator::class,
-                static fn (Container $container): CausationPropagator => new CausationPropagator(
-                    $container->get(CausationContext::class),
-                ),
-            );
-        }
-
+        // one instance for everything that opens a cause and everything that reads it
+        $container->bind(CausationContext::class, new CausationContext());
         $container->bind(
-            ChainContextPropagator::class,
-            static fn (Container $container): ChainContextPropagator => new ChainContextPropagator([
-                ...$causation ?
-            [$container->get(CausationPropagator::class)] :
-            [],
-                ...self::resolveServices($container, $config['context_propagators'], ContextPropagator::class),
-            ]),
-        );
-        $container->alias(ContextPropagator::class, ChainContextPropagator::class);
-
-        $container->bind(
-            ContextDecorator::class,
-            static fn (Container $container): ContextDecorator => new ContextDecorator(
-                $container->get(ContextPropagator::class),
+            CausationDecorator::class,
+            static fn (Container $container): CausationDecorator => new CausationDecorator(
+                $container->get(CausationContext::class),
             ),
         );
     }

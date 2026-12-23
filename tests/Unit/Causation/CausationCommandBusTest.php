@@ -9,7 +9,6 @@ use Patchlevel\EventSourcing\Causation\CausationContext;
 use Patchlevel\EventSourcing\Causation\Cause;
 use Patchlevel\EventSourcing\Causation\CauseType;
 use Patchlevel\EventSourcing\CommandBus\CommandBus;
-use Patchlevel\EventSourcing\Message\Context\IdGenerator;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\CreateProfile;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileId;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -33,15 +32,15 @@ final class CausationCommandBusTest extends TestCase
             },
         );
 
-        $idGenerator = $this->createMock(IdGenerator::class);
-        $idGenerator->expects($this->once())->method('generate')->with()->willReturn('c1');
-
-        $commandBus = new CausationCommandBus($inner, $context, $idGenerator);
+        $commandBus = new CausationCommandBus($inner, $context);
         $commandBus->dispatch($command);
 
         self::assertInstanceOf(Cause::class, $current);
-        self::assertSame('c1', $current->id);
-        self::assertSame('c1', $current->correlationId);
+        self::assertMatchesRegularExpression(
+            '/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/',
+            $current->id,
+        );
+        self::assertSame($current->id, $current->correlationId);
         self::assertSame(CauseType::Command, $current->type);
         self::assertSame(CreateProfile::class, $current->name);
         self::assertNull($current->parent);
@@ -64,16 +63,13 @@ final class CausationCommandBusTest extends TestCase
             },
         );
 
-        $idGenerator = $this->createMock(IdGenerator::class);
-        $idGenerator->expects($this->once())->method('generate')->with()->willReturn('c1');
-
         $scope = $context->enter($parent);
 
-        $commandBus = new CausationCommandBus($inner, $context, $idGenerator);
+        $commandBus = new CausationCommandBus($inner, $context);
         $commandBus->dispatch($command);
 
         self::assertInstanceOf(Cause::class, $current);
-        self::assertSame('c1', $current->id);
+        self::assertNotSame('k', $current->id);
         self::assertSame('k', $current->correlationId);
         self::assertSame($parent, $current->parent);
         self::assertSame($parent, $context->current());
@@ -96,10 +92,7 @@ final class CausationCommandBusTest extends TestCase
             },
         );
 
-        $idGenerator = $this->createMock(IdGenerator::class);
-        $idGenerator->expects($this->never())->method('generate');
-
-        $commandBus = new CausationCommandBus($inner, $context, $idGenerator);
+        $commandBus = new CausationCommandBus($inner, $context);
         $context->run($cause, static fn () => $commandBus->dispatch($command));
 
         self::assertSame($cause, $current);
@@ -120,15 +113,14 @@ final class CausationCommandBusTest extends TestCase
             },
         );
 
-        $idGenerator = $this->createMock(IdGenerator::class);
-        $idGenerator->expects($this->once())->method('generate')->with()->willReturn('c1');
-
-        $commandBus = new CausationCommandBus($inner, $context, $idGenerator);
+        $commandBus = new CausationCommandBus($inner, $context);
         $context->run($cause, static fn () => $commandBus->dispatch($command));
 
         self::assertInstanceOf(Cause::class, $current);
-        self::assertSame('c1', $current->id);
+        self::assertNotSame('other', $current->id);
+        self::assertSame('other', $current->correlationId);
         self::assertSame($cause, $current->parent);
+        self::assertTrue($current->isFor($command));
     }
 
     public function testTheCauseIsClosedIfTheHandlerThrows(): void
@@ -140,10 +132,7 @@ final class CausationCommandBusTest extends TestCase
         $inner = $this->createMock(CommandBus::class);
         $inner->expects($this->once())->method('dispatch')->with($command)->willThrowException($error);
 
-        $idGenerator = $this->createMock(IdGenerator::class);
-        $idGenerator->expects($this->once())->method('generate')->with()->willReturn('c1');
-
-        $commandBus = new CausationCommandBus($inner, $context, $idGenerator);
+        $commandBus = new CausationCommandBus($inner, $context);
 
         try {
             $commandBus->dispatch($command);
@@ -155,24 +144,25 @@ final class CausationCommandBusTest extends TestCase
         self::assertNull($context->current());
     }
 
-    public function testCommandsGetAUuidByDefault(): void
+    public function testEveryDispatchGetsItsOwnId(): void
     {
         $context = new CausationContext();
         $command = new CreateProfile(ProfileId::fromString('1'), 'name');
 
-        $current = null;
+        $ids = [];
 
         $inner = $this->createMock(CommandBus::class);
-        $inner->expects($this->once())->method('dispatch')->with($command)->willReturnCallback(
-            static function () use ($context, &$current): void {
-                $current = $context->current();
+        $inner->expects($this->exactly(2))->method('dispatch')->with($command)->willReturnCallback(
+            static function () use ($context, &$ids): void {
+                $ids[] = $context->current()?->id;
             },
         );
 
         $commandBus = new CausationCommandBus($inner, $context);
         $commandBus->dispatch($command);
+        $commandBus->dispatch($command);
 
-        self::assertInstanceOf(Cause::class, $current);
-        self::assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/', $current->id);
+        self::assertCount(2, $ids);
+        self::assertNotSame($ids[0], $ids[1]);
     }
 }
