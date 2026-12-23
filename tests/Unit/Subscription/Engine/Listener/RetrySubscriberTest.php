@@ -12,6 +12,7 @@ use Patchlevel\EventSourcing\Subscription\Engine\Command\Boot;
 use Patchlevel\EventSourcing\Subscription\Engine\Command\Run;
 use Patchlevel\EventSourcing\Subscription\Engine\Command\Setup;
 use Patchlevel\EventSourcing\Subscription\Engine\Event\OnCommand;
+use Patchlevel\EventSourcing\Subscription\Engine\Event\OnHandleMessageError;
 use Patchlevel\EventSourcing\Subscription\Engine\Event\OnHandleMessageSuccess;
 use Patchlevel\EventSourcing\Subscription\Engine\Listener\RetrySubscriber;
 use Patchlevel\EventSourcing\Subscription\Engine\SubscriptionManager;
@@ -197,5 +198,73 @@ final class RetrySubscriberTest extends TestCase
 
         self::assertSame(3, $main->retryAttempt(), 'routing works even if the partitions fail');
         self::assertSame(0, $partition->retryAttempt());
+    }
+
+    public function testRetryOnSetup(): void
+    {
+        $subscriber = new #[Subscriber('test', RunMode::FromBeginning)]
+        class {
+        };
+
+        $subscription = new Subscription(
+            'test',
+            Subscription::DEFAULT_GROUP,
+            RunMode::FromBeginning,
+            Status::Error,
+            0,
+            new SubscriptionError('ERROR', Status::New),
+        );
+
+        $store = new DummySubscriptionStore([$subscription]);
+
+        $retryStrategy = $this->createMock(RetryStrategy::class);
+        $retryStrategy->expects($this->exactly(2))->method('shouldRetry')->with($subscription)->willReturn(true);
+
+        $listener = $this->createListener($store, [$subscriber], $retryStrategy);
+        $listener->onCommand(new OnCommand(new Setup()));
+
+        self::assertCount(1, $store->updatedSubscriptions);
+        self::assertSame(Status::New, $store->updatedSubscriptions[0]->status());
+        self::assertSame(1, $store->updatedSubscriptions[0]->retryAttempt());
+    }
+
+    public function testRetryOnBoot(): void
+    {
+        $subscriber = new #[Subscriber('test', RunMode::FromBeginning)]
+        class {
+        };
+
+        $subscription = new Subscription(
+            'test',
+            Subscription::DEFAULT_GROUP,
+            RunMode::FromBeginning,
+            Status::Error,
+            0,
+            new SubscriptionError('ERROR', Status::Booting),
+        );
+
+        $store = new DummySubscriptionStore([$subscription]);
+
+        $retryStrategy = $this->createMock(RetryStrategy::class);
+        $retryStrategy->expects($this->exactly(2))->method('shouldRetry')->with($subscription)->willReturn(true);
+
+        $listener = $this->createListener($store, [$subscriber], $retryStrategy);
+        $listener->onCommand(new OnCommand(new Boot()));
+
+        self::assertCount(1, $store->updatedSubscriptions);
+        self::assertSame(Status::Booting, $store->updatedSubscriptions[0]->status());
+        self::assertSame(1, $store->updatedSubscriptions[0]->retryAttempt());
+    }
+
+    public function testSubscribedEvents(): void
+    {
+        self::assertSame(
+            [
+                OnCommand::class => ['onCommand', 16],
+                OnHandleMessageError::class => 'onHandleMessageError',
+                OnHandleMessageSuccess::class => 'onSuccessHandleMessage',
+            ],
+            RetrySubscriber::getSubscribedEvents(),
+        );
     }
 }

@@ -13,7 +13,9 @@ use Patchlevel\EventSourcing\Subscription\Store\SubscriptionStore;
 use Patchlevel\EventSourcing\Subscription\Subscription;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
 use RuntimeException;
+use Stringable;
 
 #[CoversClass(CleanupRunner::class)]
 final class CleanupRunnerTest extends TestCase
@@ -45,9 +47,25 @@ final class CleanupRunnerTest extends TestCase
             ->with($subscription);
 
         $subscriptionManager = new SubscriptionManager($subscriptionStore);
-        $runner = new CleanupRunner($subscriptionManager, $cleaner);
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $runner = new CleanupRunner($subscriptionManager, $cleaner, $logger);
 
         self::assertNull($runner->cleanup($subscription));
+        self::assertContains(
+            ['debug', 'Subscription Engine: For Subscription "foo" the cleanup tasks have been executed.'],
+            $logger->records,
+        );
+        self::assertContains(['info', 'Subscription Engine: Subscription "foo" removed.'], $logger->records);
 
         $subscriptionManager->flush();
     }
@@ -71,7 +89,18 @@ final class CleanupRunnerTest extends TestCase
             ->willThrowException($exception);
 
         $subscriptionManager = new SubscriptionManager($subscriptionStore);
-        $runner = new CleanupRunner($subscriptionManager, $cleaner);
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $runner = new CleanupRunner($subscriptionManager, $cleaner, $logger);
 
         $error = $runner->cleanup($subscription);
 
@@ -79,6 +108,10 @@ final class CleanupRunnerTest extends TestCase
         self::assertSame('foo', $error->subscriptionId);
         self::assertSame('cleanup failed', $error->message);
         self::assertSame($exception, $error->throwable);
+        self::assertContains(
+            ['error', 'Subscription Engine: Subscription "foo" has an error in the cleanup tasks: cleanup failed'],
+            $logger->records,
+        );
 
         $subscriptionManager->flush();
     }
@@ -101,11 +134,27 @@ final class CleanupRunnerTest extends TestCase
             ->willThrowException(new RuntimeException('cleanup failed'));
 
         $subscriptionManager = new SubscriptionManager($subscriptionStore);
-        $runner = new CleanupRunner($subscriptionManager, $cleaner);
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $runner = new CleanupRunner($subscriptionManager, $cleaner, $logger);
 
         $error = $runner->cleanup($subscription, true);
 
         self::assertInstanceOf(Error::class, $error);
+        self::assertContains(
+            ['error', 'Subscription Engine: Subscription "foo" has an error in the cleanup tasks: cleanup failed'],
+            $logger->records,
+        );
+        self::assertContains(['info', 'Subscription Engine: Subscription "foo" removed.'], $logger->records);
 
         $subscriptionManager->flush();
     }

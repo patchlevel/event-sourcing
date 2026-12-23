@@ -992,4 +992,43 @@ final class InMemoryStoreTest extends TestCase
         );
         self::assertCount(2, $loaded);
     }
+
+    public function testLoadByStreamNameWithLikeMatchesTheWholePrefix(): void
+    {
+        $message1 = (new Message(new ProfileVisited(ProfileId::fromString('1'))))
+            ->withHeader(new StreamNameHeader('bar-1'))
+            ->withHeader(new EventIdHeader('019aa600-56ef-7ca3-b92a-37c53851e2c2'))
+            ->withHeader(new RecordedOnHeader(new DateTimeImmutable()))
+            ->withHeader(new IndexHeader(1));
+        $message2 = (new Message(new ProfileVisited(ProfileId::fromString('2'))))
+            ->withHeader(new StreamNameHeader('barfoo'))
+            ->withHeader(new EventIdHeader('019aa600-8834-752a-ae2e-d8650e84f403'))
+            ->withHeader(new RecordedOnHeader(new DateTimeImmutable()))
+            ->withHeader(new IndexHeader(2));
+
+        $store = new InMemoryStore([$message1, $message2]);
+
+        $stream = $store->load(new Criteria(new StreamCriterion('bar-*')));
+
+        self::assertSame([$message1], $stream->toList());
+    }
+
+    public function testLoadFromPlayheadSkipsMessagesWithoutPlayhead(): void
+    {
+        $message1 = (new Message(new ProfileVisited(ProfileId::fromString('1'))))
+            ->withHeader(new PlayheadHeader(1))
+            ->withHeader(new EventIdHeader('019aa600-56ef-7ca3-b92a-37c53851e2c2'))
+            ->withHeader(new RecordedOnHeader(new DateTimeImmutable()))
+            ->withHeader(new IndexHeader(1));
+        $message2 = (new Message(new ProfileVisited(ProfileId::fromString('2'))))
+            ->withHeader(new EventIdHeader('019aa600-8834-752a-ae2e-d8650e84f403'))
+            ->withHeader(new RecordedOnHeader(new DateTimeImmutable()))
+            ->withHeader(new IndexHeader(2));
+
+        $store = new InMemoryStore([$message1, $message2]);
+
+        $stream = $store->load(new Criteria(new FromPlayheadCriterion(0)));
+
+        self::assertSame([$message1], $stream->toList());
+    }
 }

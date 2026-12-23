@@ -7,6 +7,7 @@ namespace Patchlevel\EventSourcing\Tests\Unit\Subscription\Engine;
 use DateTimeImmutable;
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Message\Stream;
+use Patchlevel\EventSourcing\Message\StreamClosed;
 use Patchlevel\EventSourcing\Store\Criteria\Criteria;
 use Patchlevel\EventSourcing\Store\Criteria\FromIndexCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\IndexCriterion;
@@ -249,5 +250,104 @@ final class GapResolverStoreMessageLoaderTest extends TestCase
         $loader = new GapResolverStoreMessageLoader($store);
 
         self::assertSame($stream, $loader->loadIndices([3, 7]));
+    }
+
+    public function testGapOnFirstMessageUsesAllRetries(): void
+    {
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->exactly(3))
+            ->method('load')
+            ->with(new Criteria(new FromIndexCriterion(5)))
+            ->willReturnCallback(static fn (): Stream => new Stream([7 => new Message(new stdClass())]));
+
+        $loader = new GapResolverStoreMessageLoader($store, retriesInMs: [0, 0]);
+
+        $stream = $loader->load(5, []);
+
+        $this->assertEqualsStream([7 => new Message(new stdClass())], $stream);
+    }
+
+    public function testStreamWithGapIsClosedBeforeRetry(): void
+    {
+        /** @var list<Stream> $streams */
+        $streams = [];
+        $closedBeforeRetry = [];
+
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->exactly(2))
+            ->method('load')
+            ->with(new Criteria(new FromIndexCriterion(5)))
+            ->willReturnCallback(static function () use (&$streams, &$closedBeforeRetry): Stream {
+                foreach ($streams as $previous) {
+                    try {
+                        $previous->valid();
+                        $closedBeforeRetry[] = false;
+                    } catch (StreamClosed) {
+                        $closedBeforeRetry[] = true;
+                    }
+                }
+
+                $stream = new Stream([7 => new Message(new stdClass())]);
+                $streams[] = $stream;
+
+                return $stream;
+            });
+
+        $loader = new GapResolverStoreMessageLoader($store, retriesInMs: [0]);
+
+        $stream = $loader->load(5, []);
+
+        $this->assertEqualsStream([7 => new Message(new stdClass())], $stream);
+        self::assertSame([true], $closedBeforeRetry);
+    }
+
+    public function testStreamIsClosedAfterLoading(): void
+    {
+        $inner = new Stream([1 => new Message(new stdClass())]);
+
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->once())
+            ->method('load')
+            ->with(new Criteria(new FromIndexCriterion(0)))
+            ->willReturn($inner);
+
+        $loader = new GapResolverStoreMessageLoader($store);
+
+        $stream = $loader->load(0, []);
+
+        $this->assertEqualsStream([1 => new Message(new stdClass())], $stream);
+
+        $this->expectException(StreamClosed::class);
+
+        $inner->valid();
+    }
+
+    public function testMessageRecordedExactlyAtTheStartOfTheDetectionWindowIsNotRetried(): void
+    {
+        $clock = $this->createMock(ClockInterface::class);
+        $clock
+            ->expects($this->once())
+            ->method('now')
+            ->with()
+            ->willReturn(new DateTimeImmutable('2023-10-01 00:05:00'));
+
+        $message = (new Message(new stdClass()))
+            ->withHeader(new RecordedOnHeader(new DateTimeImmutable('2023-10-01 00:00:00')));
+
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->once())
+            ->method('load')
+            ->with(new Criteria(new FromIndexCriterion(5)))
+            ->willReturn(new Stream([7 => $message]));
+
+        $loader = new GapResolverStoreMessageLoader($store, $clock, [0]);
+
+        $stream = $loader->load(5, []);
+
+        $this->assertEqualsStream([7 => $message], $stream);
     }
 }

@@ -399,4 +399,96 @@ final class InMemorySubscriptionStoreTest extends TestCase
         self::assertSame(5, $store->get('a')->position());
         self::assertCount(2, $store->find());
     }
+
+    public function testClaimSkipsUnknownIds(): void
+    {
+        $store = new InMemorySubscriptionStore([new Subscription('a')]);
+
+        self::assertSame(
+            ['a'],
+            array_map(
+                static fn (Subscription $s) => $s->id(),
+                $store->claim(['unknown', 'a'], new SubscriptionCriteria()),
+            ),
+        );
+    }
+
+    public function testPendingPartitionsOnlyWithoutPosition(): void
+    {
+        $store = new InMemorySubscriptionStore();
+        $store->add(new Subscription('profile#a', partitionKey: 'a'));
+        $store->addToInbox(['profile#a' => [0]]);
+
+        self::assertSame(
+            ['profile#a'],
+            array_map(
+                static fn (Subscription $s) => $s->id(),
+                $store->find(new SubscriptionCriteria(pendingPartitionsOnly: true)),
+            ),
+        );
+    }
+
+    public function testInboxStatsWithoutPosition(): void
+    {
+        $store = new InMemorySubscriptionStore();
+        $store->add(new Subscription('profile#a', partitionKey: 'a'));
+        $store->addToInbox(['profile#a' => [0]]);
+
+        self::assertEquals(new InboxStats(1, 1), $store->inboxStats(new SubscriptionCriteria()));
+    }
+
+    public function testInboxStatsSkipsPartitionsWithoutMessages(): void
+    {
+        $store = new InMemorySubscriptionStore();
+
+        $main = new Subscription('profile', status: Status::Active, position: 0);
+        $store->add(Subscription::partition($main, 'empty', 0), Subscription::partition($main, 'pending', 0));
+        $store->addToInbox(['profile#pending' => [1, 2]]);
+
+        self::assertEquals(new InboxStats(2, 1), $store->inboxStats(new SubscriptionCriteria()));
+    }
+
+    public function testInboxSkipsSubscriptionsWithoutMessages(): void
+    {
+        $store = new InMemorySubscriptionStore();
+        $store->addToInbox(['profile#b' => [4]]);
+
+        self::assertSame(
+            ['profile#b' => [4]],
+            $store->inbox(['profile#a' => -1, 'profile#b' => -1], 10),
+        );
+    }
+
+    public function testUpdateKeepsTheInboxOfASubscriptionThatIsNotAPartition(): void
+    {
+        $store = new InMemorySubscriptionStore();
+
+        $main = new Subscription('profile', status: Status::Active, position: 0);
+        $store->add($main);
+        $store->addToInbox(['profile' => [1]]);
+
+        $main->changePosition(5);
+        $store->update($main);
+
+        self::assertSame(['profile' => [1]], $store->inbox(['profile' => -1], 10));
+    }
+
+    public function testUpdateClearsTheInboxOfAPartitionAfterAnotherSubscription(): void
+    {
+        $store = new InMemorySubscriptionStore();
+
+        $main = new Subscription('profile', status: Status::Active, position: 0);
+        $partition = Subscription::partition($main, 'a', 0);
+        $store->add($main, $partition);
+        $store->addToInbox(['profile#a' => [9, 3]]);
+
+        $partition->changePosition(5);
+        $store->update($main, $partition);
+
+        self::assertSame(
+            ['profile#a' => [9]],
+            $store->inbox(['profile#a' => -1], 10),
+            'messages up to the position are cleared, whatever the order they were added in',
+        );
+    }
 }

@@ -194,4 +194,50 @@ final class DbalCleanupTaskHandlerTest extends TestCase
         $this->expectException(ConnectionNameNotSupported::class);
         $handler(new DropTableTask('test', 'foo'));
     }
+
+    public function testHandleDropIndexIgnoresCase(): void
+    {
+        $schemaManager = $this->createMock(AbstractSchemaManager::class);
+        $schemaManager->expects($this->once())->method('tablesExist')->with(['bar'])->willReturn(true);
+        $schemaManager
+            ->expects($this->once())
+            ->method('introspectTableIndexesByUnquotedName')
+            ->with('bar')
+            ->willReturn([new Index('Idx_Foo', ['id'])]);
+        $schemaManager->expects($this->once())->method('dropIndex')->with('Idx_Foo', 'bar');
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('createSchemaManager')
+            ->with()
+            ->willReturn($schemaManager);
+
+        $handler = new DbalCleanupTaskHandler($connection);
+
+        $handler(new DropIndexTask('IDX_foo', 'bar'));
+    }
+
+    public function testHandleDropIndexDropsOnlyTheFirstMatch(): void
+    {
+        $schemaManager = $this->createMock(AbstractSchemaManager::class);
+        $schemaManager->expects($this->once())->method('tablesExist')->with(['bar'])->willReturn(true);
+        $schemaManager
+            ->expects($this->once())
+            ->method('introspectTableIndexesByUnquotedName')
+            ->with('bar')
+            ->willReturn([new Index('foo', ['id']), new Index('FOO', ['id'])]);
+        $schemaManager->expects($this->once())->method('dropIndex')->with('foo', 'bar');
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('createSchemaManager')
+            ->with()
+            ->willReturn($schemaManager);
+
+        $handler = new DbalCleanupTaskHandler($connection);
+
+        $handler(new DropIndexTask('foo', 'bar'));
+    }
 }

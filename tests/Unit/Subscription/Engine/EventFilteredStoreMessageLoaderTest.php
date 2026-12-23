@@ -168,4 +168,22 @@ final class EventFilteredStoreMessageLoaderTest extends TestCase
 
         self::assertSame($stream, $loader->loadIndices([3, 7]));
     }
+
+    public function testLastIndexOfEmptyStore(): void
+    {
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->once())
+            ->method('load')
+            ->with(null, 1, null, true)
+            ->willReturn(new Stream([]));
+
+        $loader = new EventFilteredStoreMessageLoader(
+            $store,
+            new AttributeEventMetadataFactory(),
+            $this->createMock(SubscriberAccessorRepository::class),
+        );
+
+        self::assertSame(0, $loader->lastIndex());
+    }
 }
