@@ -217,7 +217,7 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine
 
     public function execute(Command $command): Result
     {
-        $this->logger?->info(
+        $this->logger?->debug(
             'Subscription Engine: ' . $command::class . ' command received.',
         );
 
@@ -252,7 +252,7 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine
 
             return $result;
         } finally {
-            $this->logger?->info(
+            $this->logger?->debug(
                 'Subscription Engine: ' . $command::class . ' command processed.',
             );
 
