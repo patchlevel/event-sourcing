@@ -31,8 +31,12 @@ use Patchlevel\EventSourcing\Store\ArchivedHeader;
 use Patchlevel\EventSourcing\Store\Criteria\Criteria;
 use Patchlevel\EventSourcing\Store\Criteria\CriteriaBuilder;
 use Patchlevel\EventSourcing\Store\Criteria\EventIdCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\HeaderCriterion;
+use Patchlevel\EventSourcing\Store\Criteria\PayloadCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\StreamCriterion;
 use Patchlevel\EventSourcing\Store\Criteria\ToIndexCriterion;
+use Patchlevel\EventSourcing\Store\Dbal\PostgreSQLPlatform as GinPostgreSQLPlatform;
+use Patchlevel\EventSourcing\Store\GinIndexNotSupported;
 use Patchlevel\EventSourcing\Store\Header\EventIdHeader;
 use Patchlevel\EventSourcing\Store\Header\IndexHeader;
 use Patchlevel\EventSourcing\Store\Header\PlayheadHeader;
@@ -3128,5 +3132,309 @@ final class StreamDoctrineDbalStoreTest extends TestCase
         );
 
         self::assertSame($connection, $doctrineDbalStore->connection());
+    }
+
+    public function testLoadWithPayload(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $result = $this->createMock(Result::class);
+        $result
+            ->expects($this->once())
+            ->method('iterateAssociative')
+            ->willReturn(new EmptyIterator());
+
+        $connection
+            ->expects($this->once())
+            ->method('executeQuery')
+            ->with('SELECT * FROM event_store WHERE event_payload @> :payload::jsonb ORDER BY id ASC', ['payload' => '{"name":"test","address":{"city":"Berlin"}}'], $this->isArray())
+            ->willReturn($result);
+
+        $connection
+            ->expects($this->exactly(3))
+            ->method('getDatabasePlatform')
+            ->willReturn(new PostgreSQLPlatform());
+        $connection
+            ->expects($this->once())
+            ->method('createQueryBuilder')
+            ->willReturnCallback(
+                static fn (): QueryBuilder => new QueryBuilder($connection),
+            );
+
+        $doctrineDbalStore = new StreamDoctrineDbalStore(
+            $connection,
+            $this->createMock(EventSerializer::class),
+            $this->createMock(HeadersSerializer::class),
+        );
+
+        $stream = $doctrineDbalStore->load(new Criteria(new PayloadCriterion(['name' => 'test', 'address' => ['city' => 'Berlin']])));
+
+        self::assertSame(null, $stream->index());
+        self::assertSame(null, $stream->position());
+    }
+
+    public function testLoadWithEmptyPayload(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $result = $this->createMock(Result::class);
+        $result
+            ->expects($this->once())
+            ->method('iterateAssociative')
+            ->willReturn(new EmptyIterator());
+
+        $connection
+            ->expects($this->once())
+            ->method('executeQuery')
+            ->with('SELECT * FROM event_store ORDER BY id ASC', [], $this->isArray())
+            ->willReturn($result);
+
+        $connection
+            ->expects($this->exactly(3))
+            ->method('getDatabasePlatform')
+            ->willReturn(new PostgreSQLPlatform());
+        $connection
+            ->expects($this->once())
+            ->method('createQueryBuilder')
+            ->willReturnCallback(
+                static fn (): QueryBuilder => new QueryBuilder($connection),
+            );
+
+        $doctrineDbalStore = new StreamDoctrineDbalStore(
+            $connection,
+            $this->createMock(EventSerializer::class),
+            $this->createMock(HeadersSerializer::class),
+        );
+
+        $stream = $doctrineDbalStore->load(new Criteria(new PayloadCriterion([])));
+
+        self::assertSame(null, $stream->index());
+        self::assertSame(null, $stream->position());
+    }
+
+    public function testLoadWithPayloadOnNotSupportedPlatform(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->never())
+            ->method('executeQuery');
+
+        $connection
+            ->expects($this->once())
+            ->method('getDatabasePlatform')
+            ->willReturn(new SQLitePlatform());
+        $connection
+            ->expects($this->once())
+            ->method('createQueryBuilder')
+            ->willReturnCallback(
+                static fn (): QueryBuilder => new QueryBuilder($connection),
+            );
+
+        $doctrineDbalStore = new StreamDoctrineDbalStore(
+            $connection,
+            $this->createMock(EventSerializer::class),
+            $this->createMock(HeadersSerializer::class),
+        );
+
+        $this->expectException(UnsupportedCriterion::class);
+        $doctrineDbalStore->load(new Criteria(new PayloadCriterion(['name' => 'test'])));
+    }
+
+    public function testLoadWithHeader(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $result = $this->createMock(Result::class);
+        $result
+            ->expects($this->once())
+            ->method('iterateAssociative')
+            ->willReturn(new EmptyIterator());
+
+        $connection
+            ->expects($this->once())
+            ->method('executeQuery')
+            ->with('SELECT * FROM event_store WHERE (jsonb_exists(custom_headers, :header_0)) AND (custom_headers @> :headers::jsonb) ORDER BY id ASC', ['header_0' => 'foo', 'headers' => '{"trace":{"traceId":"1"}}'], $this->isArray())
+            ->willReturn($result);
+
+        $connection
+            ->expects($this->exactly(3))
+            ->method('getDatabasePlatform')
+            ->willReturn(new PostgreSQLPlatform());
+        $connection
+            ->expects($this->once())
+            ->method('createQueryBuilder')
+            ->willReturnCallback(
+                static fn (): QueryBuilder => new QueryBuilder($connection),
+            );
+
+        $doctrineDbalStore = new StreamDoctrineDbalStore(
+            $connection,
+            $this->createMock(EventSerializer::class),
+            $this->createMock(HeadersSerializer::class),
+        );
+
+        $stream = $doctrineDbalStore->load(new Criteria(new HeaderCriterion(['trace' => ['traceId' => '1'], 'foo' => []])));
+
+        self::assertSame(null, $stream->index());
+        self::assertSame(null, $stream->position());
+    }
+
+    public function testLoadWithEmptyHeader(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $result = $this->createMock(Result::class);
+        $result
+            ->expects($this->once())
+            ->method('iterateAssociative')
+            ->willReturn(new EmptyIterator());
+
+        $connection
+            ->expects($this->once())
+            ->method('executeQuery')
+            ->with('SELECT * FROM event_store ORDER BY id ASC', [], $this->isArray())
+            ->willReturn($result);
+
+        $connection
+            ->expects($this->exactly(3))
+            ->method('getDatabasePlatform')
+            ->willReturn(new PostgreSQLPlatform());
+        $connection
+            ->expects($this->once())
+            ->method('createQueryBuilder')
+            ->willReturnCallback(
+                static fn (): QueryBuilder => new QueryBuilder($connection),
+            );
+
+        $doctrineDbalStore = new StreamDoctrineDbalStore(
+            $connection,
+            $this->createMock(EventSerializer::class),
+            $this->createMock(HeadersSerializer::class),
+        );
+
+        $stream = $doctrineDbalStore->load(new Criteria(new HeaderCriterion([])));
+
+        self::assertSame(null, $stream->index());
+        self::assertSame(null, $stream->position());
+    }
+
+    public function testLoadWithHeaderOnNotSupportedPlatform(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->never())
+            ->method('executeQuery');
+
+        $connection
+            ->expects($this->once())
+            ->method('getDatabasePlatform')
+            ->willReturn(new SQLitePlatform());
+        $connection
+            ->expects($this->once())
+            ->method('createQueryBuilder')
+            ->willReturnCallback(
+                static fn (): QueryBuilder => new QueryBuilder($connection),
+            );
+
+        $doctrineDbalStore = new StreamDoctrineDbalStore(
+            $connection,
+            $this->createMock(EventSerializer::class),
+            $this->createMock(HeadersSerializer::class),
+        );
+
+        $this->expectException(UnsupportedCriterion::class);
+        $doctrineDbalStore->load(new Criteria(new HeaderCriterion(['trace' => ['traceId' => '1']])));
+    }
+
+    public function testConfigureSchemaWithPayloadIndex(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('getDatabasePlatform')
+            ->willReturn(new GinPostgreSQLPlatform());
+
+        $doctrineDbalStore = new StreamDoctrineDbalStore(
+            $connection,
+            $this->createMock(EventSerializer::class),
+            $this->createMock(HeadersSerializer::class),
+            config: ['payload_index' => true],
+        );
+
+        $schema = new Schema();
+        $doctrineDbalStore->configureSchema($schema, $connection);
+
+        $table = $schema->getTable('event_store');
+
+        self::assertTrue($table->hasIndex('event_store_event_payload_gin_idx'));
+        $columns = $table->getIndex('event_store_event_payload_gin_idx')->getIndexedColumns();
+
+        self::assertCount(1, $columns);
+        self::assertSame('event_payload', $columns[0]->getColumnName()->toString());
+    }
+
+    public function testConfigureSchemaWithCustomHeadersIndex(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('getDatabasePlatform')
+            ->willReturn(new GinPostgreSQLPlatform());
+
+        $doctrineDbalStore = new StreamDoctrineDbalStore(
+            $connection,
+            $this->createMock(EventSerializer::class),
+            $this->createMock(HeadersSerializer::class),
+            config: ['custom_headers_index' => true],
+        );
+
+        $schema = new Schema();
+        $doctrineDbalStore->configureSchema($schema, $connection);
+
+        $table = $schema->getTable('event_store');
+
+        self::assertTrue($table->hasIndex('event_store_custom_headers_gin_idx'));
+        $columns = $table->getIndex('event_store_custom_headers_gin_idx')->getIndexedColumns();
+
+        self::assertCount(1, $columns);
+        self::assertSame('custom_headers', $columns[0]->getColumnName()->toString());
+    }
+
+    public function testConfigureSchemaWithPayloadIndexOnNotSupportedPlatform(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('getDatabasePlatform')
+            ->willReturn(new PostgreSQLPlatform());
+
+        $doctrineDbalStore = new StreamDoctrineDbalStore(
+            $connection,
+            $this->createMock(EventSerializer::class),
+            $this->createMock(HeadersSerializer::class),
+            config: ['payload_index' => true],
+        );
+
+        $this->expectException(GinIndexNotSupported::class);
+        $this->expectExceptionMessage('The store option "payload_index" needs a GIN index');
+
+        $doctrineDbalStore->configureSchema(new Schema(), $connection);
+    }
+
+    public function testConfigureSchemaWithCustomHeadersIndexOnNotSupportedPlatform(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('getDatabasePlatform')
+            ->willReturn(new PostgreSQLPlatform());
+
+        $doctrineDbalStore = new StreamDoctrineDbalStore(
+            $connection,
+            $this->createMock(EventSerializer::class),
+            $this->createMock(HeadersSerializer::class),
+            config: ['custom_headers_index' => true],
+        );
+
+        $this->expectException(GinIndexNotSupported::class);
+        $this->expectExceptionMessage('The store option "custom_headers_index" needs a GIN index');
+
+        $doctrineDbalStore->configureSchema(new Schema(), $connection);
     }
 }
