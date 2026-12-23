@@ -23,6 +23,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Traversable;
 
+use function count;
+
 #[CoversClass(Stream::class)]
 final class StreamTest extends TestCase
 {
@@ -289,5 +291,49 @@ final class StreamTest extends TestCase
                 ->withHeader(new PlayheadHeader(2))
                 ->withHeader(new RecordedOnHeader(new DateTimeImmutable())),
         ];
+    }
+
+    public function testPositionAfterNext(): void
+    {
+        $stream = new Stream([
+            new Message(new ProfileVisited(ProfileId::fromString('1'))),
+            new Message(new ProfileVisited(ProfileId::fromString('2'))),
+            new Message(new ProfileVisited(ProfileId::fromString('3'))),
+        ]);
+
+        $stream->next();
+
+        self::assertSame(1, $stream->position());
+
+        $stream->next();
+
+        self::assertSame(2, $stream->position());
+    }
+
+    public function testPositionOnClosedStream(): void
+    {
+        $stream = new Stream([new Message(new ProfileVisited(ProfileId::fromString('1')))]);
+        $stream->close();
+
+        $this->expectException(StreamClosed::class);
+
+        $stream->position();
+    }
+
+    public function testChunkWithDefaultSize(): void
+    {
+        $messages = [];
+
+        for ($i = 0; $i < 1001; $i++) {
+            $messages[] = new Message(new ProfileVisited(ProfileId::fromString('1')));
+        }
+
+        $sizes = [];
+
+        foreach ((new Stream($messages))->chunk() as $chunk) {
+            $sizes[] = count($chunk->toList());
+        }
+
+        self::assertSame([1000, 1], $sizes);
     }
 }

@@ -16,6 +16,9 @@ use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileId;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileVisited;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use RuntimeException;
+use Stringable;
 
 #[CoversClass(DefaultEventBus::class)]
 final class DefaultEventBusTest extends TestCase
@@ -94,6 +97,159 @@ final class DefaultEventBusTest extends TestCase
         );
 
         $eventBus->dispatch($messageA, $messageB);
+    }
+
+    public function testNestedDispatchIsQueued(): void
+    {
+        $messageA = new Message(
+            new ProfileCreated(
+                ProfileId::fromString('1'),
+                Email::fromString('info@patchlevel.de'),
+            ),
+        );
+
+        $messageB = new Message(new ProfileVisited(ProfileId::fromString('1')));
+        $messageC = new Message(new NameChanged('name'));
+
+        $consumer = new class implements Consumer {
+            public DefaultEventBus|null $eventBus = null;
+            public Message|null $nested = null;
+
+            /** @var list<string> */
+            public array $calls = [];
+
+            public function consume(Message $message): void
+            {
+                $this->calls[] = 'begin ' . $message->event()::class;
+
+                if ($message->event() instanceof ProfileCreated && $this->nested !== null) {
+                    $this->eventBus?->dispatch($this->nested);
+                }
+
+                $this->calls[] = 'end ' . $message->event()::class;
+            }
+        };
+
+        $eventBus = new DefaultEventBus($consumer);
+        $consumer->eventBus = $eventBus;
+        $consumer->nested = $messageC;
+
+        $eventBus->dispatch($messageA, $messageB);
+
+        self::assertSame(
+            [
+                'begin ' . ProfileCreated::class,
+                'end ' . ProfileCreated::class,
+                'begin ' . ProfileVisited::class,
+                'end ' . ProfileVisited::class,
+                'begin ' . NameChanged::class,
+                'end ' . NameChanged::class,
+            ],
+            $consumer->calls,
+        );
+    }
+
+    public function testDispatchAgainAfterProcessing(): void
+    {
+        $message1 = new Message(new ProfileVisited(ProfileId::fromString('1')));
+        $message2 = new Message(new NameChanged('name'));
+
+        $consumer = new class implements Consumer {
+            /** @var list<Message> */
+            public array $messages = [];
+
+            public function consume(Message $message): void
+            {
+                $this->messages[] = $message;
+            }
+        };
+
+        $eventBus = new DefaultEventBus($consumer);
+        $eventBus->dispatch($message1);
+        $eventBus->dispatch($message2);
+
+        self::assertSame([$message1, $message2], $consumer->messages);
+    }
+
+    public function testDispatchAgainAfterError(): void
+    {
+        $message1 = new Message(new ProfileVisited(ProfileId::fromString('1')));
+        $message2 = new Message(new NameChanged('name'));
+
+        $consumer = new class implements Consumer {
+            /** @var list<Message> */
+            public array $messages = [];
+
+            public function consume(Message $message): void
+            {
+                if ($message->event() instanceof ProfileVisited) {
+                    throw new RuntimeException('ERROR');
+                }
+
+                $this->messages[] = $message;
+            }
+        };
+
+        $eventBus = new DefaultEventBus($consumer);
+
+        try {
+            $eventBus->dispatch($message1);
+            self::fail('exception expected');
+        } catch (RuntimeException $exception) {
+            self::assertSame('ERROR', $exception->getMessage());
+        }
+
+        $eventBus->dispatch($message2);
+
+        self::assertSame([$message2], $consumer->messages);
+    }
+
+    public function testLogging(): void
+    {
+        $messageA = new Message(new ProfileVisited(ProfileId::fromString('1')));
+        $messageB = new Message(new NameChanged('name'));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $consumer = new class implements Consumer {
+            public DefaultEventBus|null $eventBus = null;
+            public Message|null $nested = null;
+
+            public function consume(Message $message): void
+            {
+                if (!$message->event() instanceof ProfileVisited || $this->nested === null) {
+                    return;
+                }
+
+                $this->eventBus?->dispatch($this->nested);
+            }
+        };
+
+        $eventBus = new DefaultEventBus($consumer, $logger);
+        $consumer->eventBus = $eventBus;
+        $consumer->nested = $messageB;
+
+        $eventBus->dispatch($messageA);
+
+        self::assertSame(
+            [
+                ['debug', 'EventBus: Add message "' . ProfileVisited::class . '" to queue.'],
+                ['debug', 'EventBus: Start processing queue.'],
+                ['debug', 'EventBus: Add message "' . NameChanged::class . '" to queue.'],
+                ['debug', 'EventBus: Is already processing, dont start new processing.'],
+                ['debug', 'EventBus: Finished processing queue.'],
+            ],
+            $logger->records,
+        );
     }
 
     public function testCreate(): void

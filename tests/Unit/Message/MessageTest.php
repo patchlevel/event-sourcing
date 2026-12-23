@@ -127,4 +127,34 @@ final class MessageTest extends TestCase
         $this->expectException(HeaderNotFound::class);
         $message->header(PlayheadHeader::class);
     }
+
+    public function testWithHeaderIsImmutable(): void
+    {
+        $message = new Message(new stdClass());
+        $newMessage = $message->withHeader(new PlayheadHeader(1));
+
+        self::assertNotSame($message, $newMessage);
+        self::assertFalse($message->hasHeader(PlayheadHeader::class));
+        self::assertTrue($newMessage->hasHeader(PlayheadHeader::class));
+    }
+
+    public function testWithHeadersIsImmutable(): void
+    {
+        $message = new Message(new stdClass());
+        $newMessage = $message->withHeaders([new PlayheadHeader(1)]);
+
+        self::assertNotSame($message, $newMessage);
+        self::assertFalse($message->hasHeader(PlayheadHeader::class));
+        self::assertTrue($newMessage->hasHeader(PlayheadHeader::class));
+    }
+
+    public function testRemoveHeaderIsImmutable(): void
+    {
+        $message = (new Message(new stdClass()))->withHeader(new PlayheadHeader(1));
+        $newMessage = $message->removeHeader(PlayheadHeader::class);
+
+        self::assertNotSame($message, $newMessage);
+        self::assertTrue($message->hasHeader(PlayheadHeader::class));
+        self::assertFalse($newMessage->hasHeader(PlayheadHeader::class));
+    }
 }
