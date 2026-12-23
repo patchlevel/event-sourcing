@@ -6,7 +6,6 @@ namespace Patchlevel\EventSourcing\Container;
 
 use Closure;
 use Patchlevel\EventSourcing\CommandBus\HandlerProvider as CommandBusHandlerProvider;
-use Patchlevel\EventSourcing\Message\Context\ContextPropagator;
 use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Translator\Translator;
 use Patchlevel\EventSourcing\OpenTelemetry\TraceParent;
@@ -131,7 +130,6 @@ use function sprintf;
  *     },
  *     message_decorators?: list<MessageDecorator|string>,
  *     causation?: bool|array{enabled?: bool},
- *     context_propagators?: list<ContextPropagator|string>,
  *     opentelemetry?: bool|array{
  *         enabled?: bool,
  *         tracer_provider?: string|null,
@@ -233,7 +231,6 @@ use function sprintf;
  *     },
  *     message_decorators: list<MessageDecorator|string>,
  *     causation: array{enabled: bool},
- *     context_propagators: list<ContextPropagator|string>,
  *     opentelemetry: array{
  *         enabled: bool,
  *         tracer_provider: string|null,
@@ -446,7 +443,6 @@ final class Configuration
             ]),
             'message_decorators' => ConfigurationNormalizer::services(MessageDecorator::class),
             'causation' => ConfigurationNormalizer::toggle(true, []),
-            'context_propagators' => ConfigurationNormalizer::services(ContextPropagator::class),
             'opentelemetry' => ConfigurationNormalizer::toggle(true, [
                 'tracer_provider' => ConfigurationNormalizer::string(null),
                 'trace_parent' => ConfigurationNormalizer::struct([

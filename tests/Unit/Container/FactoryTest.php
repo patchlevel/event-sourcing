@@ -23,6 +23,7 @@ use Patchlevel\EventSourcing\Attribute\Subscriber;
 use Patchlevel\EventSourcing\Causation\CausationCommandBus;
 use Patchlevel\EventSourcing\Causation\CausationConsumer;
 use Patchlevel\EventSourcing\Causation\CausationContext;
+use Patchlevel\EventSourcing\Causation\CausationDecorator;
 use Patchlevel\EventSourcing\Causation\Cause;
 use Patchlevel\EventSourcing\Causation\CauseType;
 use Patchlevel\EventSourcing\Causation\Header\CausationHeader;
@@ -57,10 +58,7 @@ use Patchlevel\EventSourcing\EventBus\DefaultConsumer;
 use Patchlevel\EventSourcing\EventBus\DefaultEventBus;
 use Patchlevel\EventSourcing\EventBus\EventBus;
 use Patchlevel\EventSourcing\EventBus\ListenerProvider;
-use Patchlevel\EventSourcing\Message\Context\ChainContextPropagator;
-use Patchlevel\EventSourcing\Message\Context\ContextPropagator;
 use Patchlevel\EventSourcing\Message\Decorator\ChainMessageDecorator;
-use Patchlevel\EventSourcing\Message\Decorator\ContextDecorator;
 use Patchlevel\EventSourcing\Message\Decorator\MessageDecorator;
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Message\Serializer\DefaultHeadersSerializer;
@@ -767,7 +765,6 @@ final class FactoryTest extends TestCase
                 CipherKeyStore::class,
                 Cryptographer::class,
                 CausationContext::class,
-                ContextPropagator::class,
             ],
             array_keys($services),
         );
@@ -1543,7 +1540,7 @@ final class FactoryTest extends TestCase
         );
         $scope->close();
 
-        self::assertInstanceOf(ChainContextPropagator::class, $container->get(ContextPropagator::class));
+        self::assertTrue($container->has(CausationDecorator::class));
         self::assertTrue($message->hasHeader(EventIdHeader::class));
         self::assertEquals(new CorrelationHeader('k'), $message->header(CorrelationHeader::class));
         self::assertEquals(
@@ -1752,62 +1749,9 @@ final class FactoryTest extends TestCase
         self::assertSame([], $message->headers());
         self::assertSame(1, $subscriber->called);
         self::assertFalse($container->has(CausationContext::class));
-        self::assertFalse($container->has(ContextPropagator::class));
-        self::assertFalse($container->has(ContextDecorator::class));
+        self::assertFalse($container->has(CausationDecorator::class));
         self::assertInstanceOf(InstantRetryCommandBus::class, $container->get(CommandBus::class));
         self::assertInstanceOf(DefaultConsumer::class, $container->get(Consumer::class));
-    }
-
-    public function testCustomContextPropagators(): void
-    {
-        $tags = new TagsHeader(['tenant']);
-
-        $propagator = $this->createMock(ContextPropagator::class);
-        $propagator->expects($this->once())->method('inject')->with()->willReturn([$tags]);
-
-        $servicePropagator = $this->createMock(ContextPropagator::class);
-        $servicePropagator->expects($this->once())->method('inject')->with()->willReturn([]);
-
-        $configuration = [
-            'connection' => ['url' => 'sqlite3:///:memory:'],
-            'context_propagators' => [$propagator, 'app.propagator'],
-            'services' => ['app.propagator' => $servicePropagator],
-        ];
-        $container = Factory::create($configuration);
-
-        $scope = $container->get(CausationContext::class)->enter(Cause::external('k', 'request'));
-        $message = $container->get(MessageDecorator::class)(
-            Message::create(new ProfileVisited(ProfileId::fromString('1'))),
-        );
-        $scope->close();
-
-        self::assertEquals(new CorrelationHeader('k'), $message->header(CorrelationHeader::class));
-        self::assertSame($tags, $message->header(TagsHeader::class));
-    }
-
-    public function testCustomContextPropagatorsWithoutCausation(): void
-    {
-        $tags = new TagsHeader(['tenant']);
-
-        $propagator = $this->createMock(ContextPropagator::class);
-        $propagator->expects($this->once())->method('inject')->with()->willReturn([$tags]);
-
-        $configuration = [
-            'connection' => ['url' => 'sqlite3:///:memory:'],
-            'causation' => false,
-            'context_propagators' => [$propagator],
-        ];
-        $container = Factory::create($configuration);
-
-        $message = $container->get(MessageDecorator::class)(
-            Message::create(new ProfileVisited(ProfileId::fromString('1'))),
-        );
-
-        self::assertFalse($container->has(CausationContext::class));
-        self::assertInstanceOf(ChainContextPropagator::class, $container->get(ContextPropagator::class));
-        self::assertTrue($message->hasHeader(EventIdHeader::class));
-        self::assertSame($tags, $message->header(TagsHeader::class));
-        self::assertCount(2, $message->headers());
     }
 
     public function testCommandsAreTraced(): void

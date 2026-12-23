@@ -54,7 +54,7 @@ Some rules apply to all options:
 * The `message_decorators` decorate every event the library records: the events of aggregates,
   the events of a [decision](dynamic-consistency-boundary.md) and the events emitted by subscribers.
 * The [causation](causation.md) is enabled by default: every recorded event gets an event id, a correlation
-  and its cause as headers. Your own `context_propagators` add more context to the events.
+  and its cause as headers.
 * The [OpenTelemetry](opentelemetry.md) tracing is enabled by default as well. It does nothing until your application
   configures the OpenTelemetry SDK.
 * An invalid configuration, like an unknown option or a wrong type, throws an `InvalidConfiguration` exception
@@ -337,7 +337,6 @@ $container = Factory::create([
     ],
     'message_decorators' => [],
     'causation' => ['enabled' => true],
-    'context_propagators' => [],
     'opentelemetry' => [
         'enabled' => true,
         'tracer_provider' => null,

@@ -142,15 +142,14 @@ All parts have to share the same `CausationContext`.
 ```php
 use Patchlevel\EventSourcing\Causation\CausationCommandBus;
 use Patchlevel\EventSourcing\Causation\CausationContext;
+use Patchlevel\EventSourcing\Causation\CausationDecorator;
 use Patchlevel\EventSourcing\Causation\CausationMiddleware;
-use Patchlevel\EventSourcing\Causation\CausationPropagator;
 use Patchlevel\EventSourcing\CommandBus\CommandBus;
-use Patchlevel\EventSourcing\Message\Decorator\ContextDecorator;
 
 $causationContext = new CausationContext();
 
 // adds the headers to the events
-$messageDecorator = new ContextDecorator(new CausationPropagator($causationContext));
+$messageDecorator = new CausationDecorator($causationContext);
 
 // opens a cause for every event a subscriber processes
 $subscriberMiddleware = new CausationMiddleware($causationContext);
@@ -158,7 +157,7 @@ $subscriberMiddleware = new CausationMiddleware($causationContext);
 /** @var CommandBus $commandBus */
 $commandBus = new CausationCommandBus($commandBus, $causationContext);
 ```
-The `ContextDecorator` is a [message decorator](message-decorator.md), pass it to the repository manager,
+The `CausationDecorator` is a [message decorator](message-decorator.md), pass it to the repository manager,
 the `StoreEventAppender` and the `EventEmitterResolver`.
 The `CausationMiddleware` is a [subscriber middleware](subscription.md#subscriber-middleware) of the subscription engine.
 
@@ -184,7 +183,7 @@ $eventBus = new DefaultEventBus(
 );
 ```
 :::tip
-The `ContextDecorator` gives every event its id before it is stored.
+The `CausationDecorator` gives every event its id before it is stored.
 So the listeners of the event bus can read the `EventIdHeader` too.
 :::
 
@@ -204,112 +203,67 @@ $causationContext = $container->get(CausationContext::class);
 ## Propagation
 
 If you send a message into a queue, the flow ends there, because the cause only lives in the current process.
-With the `ContextPropagator` you can take the current context with you as a list of headers
-and enter it again on the other side.
+Take the current cause with you as headers and enter it again on the other side.
 
 ```php
-use Patchlevel\EventSourcing\Message\Context\ContextPropagator;
+use Patchlevel\EventSourcing\Causation\CausationContext;
 use Patchlevel\EventSourcing\Message\Serializer\HeadersSerializer;
 
 /**
- * @var ContextPropagator $contextPropagator
+ * @var CausationContext $causationContext
  * @var HeadersSerializer $headersSerializer
  */
-$context = $headersSerializer->serialize($contextPropagator->inject());
+$cause = $causationContext->current();
 
-// send $context with your job into the queue
+if ($cause) {
+    $context = $headersSerializer->serialize([$cause->correlationHeader(), $cause->causationHeader()]);
+
+    // send $context with your job into the queue
+}
 ```
-On the receiving side you enter the context before you handle the job.
+On the receiving side you enter the cause before you handle the job.
 
 ```php
-use Patchlevel\EventSourcing\Message\Context\ContextPropagator;
+use Patchlevel\EventSourcing\Causation\CausationContext;
+use Patchlevel\EventSourcing\Causation\Cause;
+use Patchlevel\EventSourcing\Causation\Header\CausationHeader;
+use Patchlevel\EventSourcing\Causation\Header\CorrelationHeader;
 use Patchlevel\EventSourcing\Message\Serializer\HeadersSerializer;
 
 /**
- * @var ContextPropagator $contextPropagator
+ * @var CausationContext $causationContext
  * @var HeadersSerializer $headersSerializer
  * @var string $context
  */
-$scope = $contextPropagator->extract($headersSerializer->deserialize($context));
+$correlation = null;
+$causation = null;
+
+foreach ($headersSerializer->deserialize($context) as $header) {
+    if ($header instanceof CorrelationHeader) {
+        $correlation = $header;
+    }
+
+    if (!($header instanceof CausationHeader)) {
+        continue;
+    }
+
+    $causation = $header;
+}
+
+$scope = $correlation && $causation
+    ? $causationContext->enter(Cause::fromHeaders($correlation, $causation))
+    : null;
 
 try {
     // handle the job
 } finally {
-    $scope->close();
+    $scope?->close();
 }
 ```
 :::note
-The container provides the `ContextPropagator` as a service.
 Events in the store need no propagation, they carry the headers themselves.
 :::
 
-### Custom context
-
-The propagator is also the place for your own context. If you want the tenant on every event and in every job,
-write a `ContextPropagator` with your own [header](message.md).
-
-```php
-use Patchlevel\EventSourcing\Attribute\Header;
-use Patchlevel\EventSourcing\Message\Context\ContextPropagator;
-use Patchlevel\EventSourcing\Message\Context\Scope;
-
-#[Header('tenant')]
-final class TenantHeader
-{
-    public function __construct(
-        public readonly string $tenant,
-    ) {
-    }
-}
-
-final class TenantPropagator implements ContextPropagator
-{
-    public string|null $tenant = null;
-
-    public function inject(): array
-    {
-        if ($this->tenant === null) {
-            return [];
-        }
-
-        return [new TenantHeader($this->tenant)];
-    }
-
-    public function extract(array $headers): Scope
-    {
-        $previous = $this->tenant;
-
-        foreach ($headers as $header) {
-            if (!$header instanceof TenantHeader) {
-                continue;
-            }
-
-            $this->tenant = $header->tenant;
-        }
-
-        return new Scope(function () use ($previous): void {
-            $this->tenant = $previous;
-        });
-    }
-}
-```
-Several propagators are combined with the `ChainContextPropagator`.
-In the container you register them with the `context_propagators` option.
-
-```php
-use Patchlevel\EventSourcing\Causation\CausationContext;
-use Patchlevel\EventSourcing\Causation\CausationPropagator;
-use Patchlevel\EventSourcing\Message\Context\ChainContextPropagator;
-use Patchlevel\EventSourcing\Message\Decorator\ContextDecorator;
-
-/** @var CausationContext $causationContext */
-$contextPropagator = new ChainContextPropagator([
-    new CausationPropagator($causationContext),
-    new TenantPropagator(),
-]);
-
-$messageDecorator = new ContextDecorator($contextPropagator);
-```
 ## Learn more
 
 * [How to trace a flow with OpenTelemetry](opentelemetry.md)
