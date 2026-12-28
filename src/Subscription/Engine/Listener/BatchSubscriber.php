@@ -130,6 +130,8 @@ final class BatchSubscriber implements EventSubscriberInterface
                 $e->getMessage(),
             ));
 
+            $this->rollback($batch);
+
             throw $e;
         }
     }
@@ -175,6 +177,8 @@ final class BatchSubscriber implements EventSubscriberInterface
                 $e->getMessage(),
             ));
 
+            $this->rollback($batch);
+
             $subscription->error($e);
             $event->errors[] = new Error($subscriberId, $e->getMessage(), $e);
         }
@@ -191,11 +195,19 @@ final class BatchSubscriber implements EventSubscriberInterface
         $batch = $this->batchManager->get($subscriptionId);
         $this->batchManager->remove($subscriptionId);
 
+        $this->rollback($batch);
+    }
+
+    /** The error of the rollback is only logged, the error that caused it must not get lost. */
+    private function rollback(Batch $batch): void
+    {
         $rollbackMethod = $batch->accessor->metadata()->batch?->rollbackMethod;
 
         if ($rollbackMethod === null) {
             return;
         }
+
+        $subscriptionId = $batch->subscription->id();
 
         $this->logger?->debug(sprintf(
             'Subscription Engine: Subscriber "%s" rollback the batch.',

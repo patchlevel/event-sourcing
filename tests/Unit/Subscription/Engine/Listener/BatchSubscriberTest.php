@@ -424,7 +424,7 @@ final class BatchSubscriberTest extends TestCase
         self::assertSame([$message], $subscriber->receivedMessages);
         self::assertSame(1, $subscriber->beginBatchCalled);
         self::assertSame(1, $subscriber->flushCalled);
-        self::assertSame(0, $subscriber->rollbackCalled);
+        self::assertSame(1, $subscriber->rollbackCalled);
     }
 
     public function testBootBatchingWithRollbackBatchError(): void
@@ -822,7 +822,7 @@ final class BatchSubscriberTest extends TestCase
         self::assertSame([$message], $subscriber->receivedMessages);
         self::assertSame(1, $subscriber->beginBatchCalled);
         self::assertSame(1, $subscriber->flushCalled);
-        self::assertSame(0, $subscriber->rollbackCalled);
+        self::assertSame(1, $subscriber->rollbackCalled);
     }
 
     public function testRunningBatchingWithRollbackBatchError(): void
@@ -1048,8 +1048,151 @@ final class BatchSubscriberTest extends TestCase
         self::assertCount(1, $event->errors);
         self::assertSame($exception, $event->errors[0]->throwable);
         self::assertTrue($subscription->isError());
+        self::assertSame(1, $subscriber->rollbackCalled);
         self::assertContains(
             ['error', 'Subscription Engine: Subscriber "test" has an error in the flush method: ERROR'],
+            $logger->records,
+        );
+        self::assertContains(
+            ['debug', 'Subscription Engine: Subscriber "test" rollback the batch.'],
+            $logger->records,
+        );
+    }
+
+    public function testOnSubscriptionProcessedWithFlushAndRollbackError(): void
+    {
+        $exception = new RuntimeException('ERROR');
+        $subscriber = new BatchingSubscriber(
+            throwForFlush: $exception,
+            throwForRollback: new RuntimeException('ROLLBACK ERROR'),
+        );
+        $subscription = new Subscription($subscriber::ID, Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active);
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $batchSubscriber = new BatchSubscriber(
+            new BatchManager(),
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            $logger,
+        );
+
+        $batchSubscriber->onHandleMessage(new OnHandleMessage($subscription, $message));
+
+        $event = new OnSubscriptionProcessed($subscription, 5);
+        $batchSubscriber->onSubscriptionProcessed($event);
+
+        self::assertCount(1, $event->errors);
+        self::assertSame($exception, $event->errors[0]->throwable);
+        self::assertSame('ERROR', $subscription->subscriptionError()?->errorMessage);
+        self::assertSame(1, $subscriber->rollbackCalled);
+        self::assertContains(
+            ['error', 'Subscription Engine: Subscriber "test" has an error in the rollback batch method: ROLLBACK ERROR'],
+            $logger->records,
+        );
+    }
+
+    public function testOnHandleMessageSuccessWithFlushErrorRollsBackBatch(): void
+    {
+        $exception = new RuntimeException('ERROR');
+        $subscriber = new BatchingSubscriber(throwForFlush: $exception, flushAfterMessages: 0);
+        $subscription = new Subscription($subscriber::ID, Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active);
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $batchManager = new BatchManager();
+        $batchSubscriber = new BatchSubscriber(
+            $batchManager,
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            $logger,
+        );
+
+        $batchSubscriber->onHandleMessage(new OnHandleMessage($subscription, $message));
+
+        $thrown = null;
+
+        try {
+            $batchSubscriber->onHandleMessageSuccess(new OnHandleMessageSuccess($subscription, $message, 1));
+        } catch (RuntimeException $e) {
+            $thrown = $e;
+        }
+
+        self::assertSame($exception, $thrown);
+        self::assertSame(1, $subscriber->flushCalled);
+        self::assertSame(1, $subscriber->rollbackCalled);
+        self::assertFalse($batchManager->has($subscriber::ID));
+        self::assertContains(
+            ['debug', 'Subscription Engine: Subscriber "test" rollback the batch.'],
+            $logger->records,
+        );
+
+        // the error listener runs afterwards and must not roll back a second time
+        $batchSubscriber->onError(new OnHandleMessageError($subscription, $exception, $message, 1));
+
+        self::assertSame(1, $subscriber->rollbackCalled);
+    }
+
+    public function testOnHandleMessageSuccessWithFlushAndRollbackError(): void
+    {
+        $exception = new RuntimeException('ERROR');
+        $subscriber = new BatchingSubscriber(
+            throwForFlush: $exception,
+            throwForRollback: new RuntimeException('ROLLBACK ERROR'),
+            flushAfterMessages: 0,
+        );
+        $subscription = new Subscription($subscriber::ID, Subscription::DEFAULT_GROUP, RunMode::FromBeginning, Status::Active);
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{mixed, string}> */
+            public array $records = [];
+
+            /** @param mixed[] $context */
+            public function log(mixed $level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string)$message];
+            }
+        };
+
+        $batchSubscriber = new BatchSubscriber(
+            new BatchManager(),
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            $logger,
+        );
+
+        $batchSubscriber->onHandleMessage(new OnHandleMessage($subscription, $message));
+
+        $thrown = null;
+
+        try {
+            $batchSubscriber->onHandleMessageSuccess(new OnHandleMessageSuccess($subscription, $message, 1));
+        } catch (RuntimeException $e) {
+            $thrown = $e;
+        }
+
+        self::assertSame($exception, $thrown);
+        self::assertSame(1, $subscriber->rollbackCalled);
+        self::assertContains(
+            ['error', 'Subscription Engine: Subscriber "test" has an error in the rollback batch method: ROLLBACK ERROR'],
             $logger->records,
         );
     }
