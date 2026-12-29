@@ -518,7 +518,7 @@ Use the transactional method if you want to call multiple save methods in one tr
 
 #### Custom streams
 
-The `StreamDoctrineDbalStore` is not limited to aggregates.
+The `StreamDoctrineDbalStore` and the `TaggableDoctrineDbalStore` are not limited to aggregates.
 You can save any event into your own stream, for example integration events
 that are derived from your domain events and consumed by other bounded contexts.
 For this, the message needs a `StreamNameHeader` with the name of the stream.
@@ -577,14 +577,14 @@ $stream = $store->load(
     new Criteria(new StreamCriterion('integration-hotel')),
 );
 ```
-Only the `StreamNameHeader` is required, the other headers are optional:
+The headers are handled as follows if they are missing:
 
-| Header             | If missing                                      |
-|--------------------|-------------------------------------------------|
-| `StreamNameHeader` | A `MissingDataForStorage` exception is thrown   |
-| `PlayheadHeader`   | The playhead is saved as `null`                 |
-| `EventIdHeader`    | A new UUIDv7 is generated                       |
-| `RecordedOnHeader` | The current time of the clock is used           |
+| Header             | `StreamDoctrineDbalStore`                     | `TaggableDoctrineDbalStore`                 |
+|--------------------|-----------------------------------------------|---------------------------------------------|
+| `StreamNameHeader` | A `MissingDataForStorage` exception is thrown | The `default_stream_name` option is used    |
+| `PlayheadHeader`   | The playhead is saved as `null`               | The playhead is saved as `null`             |
+| `EventIdHeader`    | A new UUIDv7 is generated                     | A new UUIDv7 is generated                   |
+| `RecordedOnHeader` | The current time of the clock is used         | The current time of the clock is used       |
 
 :::warning
 Choose a stream name that cannot collide with your aggregate streams, which are named
@@ -597,7 +597,6 @@ because the unique index on `stream` and `playhead` does not apply to `null` val
 :::
 
 :::note
-Custom streams are only supported by the `StreamDoctrineDbalStore`.
 The event class still needs the `#[Event]` attribute and must be known by the event serializer.
 :::
 
