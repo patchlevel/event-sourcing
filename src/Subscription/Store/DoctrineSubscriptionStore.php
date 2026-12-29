@@ -36,6 +36,7 @@ use function array_fill;
 use function array_keys;
 use function array_map;
 use function array_merge;
+use function array_pad;
 use function array_values;
 use function assert;
 use function count;
@@ -751,7 +752,7 @@ final class DoctrineSubscriptionStore implements PartitionInboxStore, DoctrineSc
                 WHERE subscription_id = waiting.id AND message_index > waiting.after_index
                 ORDER BY message_index LIMIT %d
             ) inbox',
-            implode(', ', array_fill(0, $partitions, '(CAST(? AS VARCHAR), CAST(? AS BIGINT))')),
+            implode(', ', array_pad([], $partitions, '(CAST(? AS VARCHAR), CAST(? AS BIGINT))')),
             $this->inboxTableName,
             $limit,
         );
