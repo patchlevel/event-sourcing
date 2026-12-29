@@ -224,6 +224,156 @@ final class DeletePersonalDataProcessor
     }
 }
 ```
+## Migrate to the cryptography extension
+
+The `PersonalDataPayloadCryptographer` is removed with 4.0 and the data it encrypted cannot be read there anymore.
+If you use it, you have to migrate your data to the `CryptographyExtension` of the hydrator while you are still on 3.x.
+
+:::danger
+Do not upgrade to 4.0 before you have finished all steps, otherwise the encrypted data is not readable.
+Create a backup before you start and delete it as soon as you no longer need it,
+because it contains the old data together with the old keys.
+:::
+
+### Read both formats
+
+First, configure a hydrator that reads both formats and always writes the new one.
+The new keys are stored by the `ExtensionDoctrineCipherKeyStore` in the table `cryptography_keys`.
+Add it to the schema director next to the `DoctrineCipherKeyStore` and update your schema.
+
+```php
+use Doctrine\DBAL\Connection;
+use Patchlevel\EventSourcing\Cryptography\ExtensionDoctrineCipherKeyStore;
+use Patchlevel\EventSourcing\Metadata\Event\AttributeEventRegistryFactory;
+use Patchlevel\EventSourcing\Serializer\DefaultEventSerializer;
+use Patchlevel\EventSourcing\Snapshot\DefaultSnapshotStore;
+use Patchlevel\Hydrator\CoreExtension;
+use Patchlevel\Hydrator\Cryptography\PersonalDataPayloadCryptographer;
+use Patchlevel\Hydrator\Extension\Cryptography\BaseCryptographer;
+use Patchlevel\Hydrator\Extension\Cryptography\CryptographyExtension;
+use Patchlevel\Hydrator\StackHydratorBuilder;
+
+/**
+ * @var Connection $dbalConnection
+ * @var PersonalDataPayloadCryptographer $legacyCryptographer your current cryptographer
+ */
+$newCipherKeyStore = new ExtensionDoctrineCipherKeyStore($dbalConnection);
+
+$hydrator = (new StackHydratorBuilder())
+    ->useExtension(new CoreExtension())
+    ->useExtension(new CryptographyExtension(
+        BaseCryptographer::createWithOpenssl($newCipherKeyStore),
+        $legacyCryptographer,
+        true, // use the old attributes for the new cryptographer too
+    ))
+    ->build();
+
+$serializer = new DefaultEventSerializer(
+    (new AttributeEventRegistryFactory())->create([__DIR__ . '/Events']),
+    $hydrator,
+);
+
+$snapshotStore = new DefaultSnapshotStore(
+    [
+        /* adapters... */
+    ],
+    $hydrator,
+);
+```
+Keep the attributes on your events and aggregates for now.
+The old cryptographer only knows `#[PersonalData]`, without it the old data is not decrypted anymore.
+
+Increase the [version](snapshots.md) of all snapshots with personal data in the same step,
+then they are created again in the new format.
+
+:::warning
+The previous version of your application cannot read the new format.
+Do not run both versions at the same time.
+:::
+
+### Remove keys from both stores
+
+Until the migration is finished, a person can have keys in both key stores.
+If you only remove one of them, the personal data may still be readable.
+
+```php
+use Patchlevel\EventSourcing\Attribute\Processor;
+use Patchlevel\EventSourcing\Attribute\Subscribe;
+use Patchlevel\EventSourcing\Cryptography\DoctrineCipherKeyStore;
+use Patchlevel\EventSourcing\Cryptography\ExtensionDoctrineCipherKeyStore;
+
+#[Processor('delete_personal_data')]
+final class DeletePersonalDataProcessor
+{
+    public function __construct(
+        private readonly DoctrineCipherKeyStore $oldCipherKeyStore,
+        private readonly ExtensionDoctrineCipherKeyStore $newCipherKeyStore,
+    ) {
+    }
+
+    #[Subscribe(UserHasRequestedDeletion::class)]
+    public function handleUserHasRequestedDeletion(UserHasRequestedDeletion $event): void
+    {
+        $this->oldCipherKeyStore->remove($event->personId);
+        $this->newCipherKeyStore->removeWithSubjectId($event->personId);
+    }
+}
+```
+### Migrate the events
+
+Now copy all events into a new table with the [store migration command](cli.md#store-migration-command).
+Both stores use the serializer from above, so the events are encrypted in the new format when they are saved.
+
+```php
+use Doctrine\DBAL\Connection;
+use Patchlevel\EventSourcing\Console\Command\StoreMigrateCommand;
+use Patchlevel\EventSourcing\Serializer\EventSerializer;
+use Patchlevel\EventSourcing\Store\StreamDoctrineDbalStore;
+
+/**
+ * @var Connection $dbalConnection
+ * @var EventSerializer $serializer
+ */
+$oldStore = new StreamDoctrineDbalStore($dbalConnection, $serializer);
+
+$newStore = new StreamDoctrineDbalStore(
+    $dbalConnection,
+    $serializer,
+    config: [
+        'table_name' => 'event_store_new',
+        'keep_index' => true,
+    ],
+);
+
+$command = new StoreMigrateCommand($oldStore, $newStore);
+```
+The `keep_index` option is important, otherwise the positions of your subscriptions no longer match the events.
+Only use it for the migration, the store of your application must not have it enabled.
+
+If you still use the `DoctrineDbalStore`, you can switch to the `StreamDoctrineDbalStore` in the same run.
+Use it as the old store and pass the `AggregateToStreamHeaderTranslator` to the command.
+
+:::warning
+The command copies the events only once. Events that are saved in the meantime are missing in the new table,
+so stop your application and your workers during the migration.
+:::
+
+:::note
+If the key of a person was already removed, the fallback value is saved in the new store.
+You can no longer change it with the `fallback` option afterwards.
+:::
+
+### Clean up
+
+When your application uses the new table, you can remove everything that belongs to the old format:
+
+* Replace the attributes of the namespace `Patchlevel\Hydrator\Attribute` in your events and aggregates:
+  `DataSubjectId` with `Patchlevel\Hydrator\Extension\Cryptography\Attribute\DataSubjectId`
+  and `PersonalData` with `Patchlevel\Hydrator\Extension\Cryptography\Attribute\SensitiveData`.
+* Remove the second and third argument of the `CryptographyExtension`.
+* Remove the old key store from the schema director and from the processor.
+* Drop the old event table and the `crypto_keys` table.
+
 ## Learn more
 
 * [How to use the hydrator](https://github.com/patchlevel/hydrator)
