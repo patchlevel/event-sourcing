@@ -73,13 +73,13 @@ final class WatchCommand extends Command
                 'aggregate',
                 null,
                 InputOption::VALUE_REQUIRED,
-                'Filter aggregate name',
+                'Filter aggregate name (deprecated, use --stream instead)',
             )
             ->addOption(
                 'aggregate-id',
                 null,
                 InputOption::VALUE_REQUIRED,
-                'Filter aggregate id',
+                'Filter aggregate id (deprecated, use --stream instead)',
             );
     }
 

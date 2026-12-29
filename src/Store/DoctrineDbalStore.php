@@ -52,6 +52,7 @@ use function sprintf;
 
 use const PHP_VERSION_ID;
 
+/** @deprecated since 3.24.0 will be removed with 4.0.0, use StreamDoctrineDbalStore instead */
 final class DoctrineDbalStore implements Store, SubscriptionStore, DoctrineSchemaConfigurator
 {
     /**

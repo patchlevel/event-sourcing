@@ -6,6 +6,12 @@ This can lead to many versions of the same event which could lead to some chaos.
 To prevent this we offer `Upcaster`, which can operate on the payload before denormalizing to an event object.
 There you can change the event name and adjust the payload of the event.
 
+:::warning
+The upcaster of this library is deprecated and will be removed with 4.0.
+Use the `UpcastExtension` of the [hydrator](https://github.com/patchlevel/hydrator) to adjust the payload
+and [aliases](events.md#alias) to rename events.
+:::
+
 ## Adjust payload
 
 Let's assume we have an `ProfileCreated` event which holds an email.

@@ -343,6 +343,7 @@ You can limit the output to one stream, or to an aggregate name and aggregate ID
 The stream and the aggregate options cannot be combined.
 The `--stream` option needs the [StreamDoctrineDbalStore](store.md#streamdoctrinedbalstore),
 the `--aggregate` and `--aggregate-id` options need the `DoctrineDbalStore`.
+They are deprecated and will be removed with 4.0, use `--stream` instead.
 
 ```bash
 bin/console event-sourcing:watch --stream="profile-*"

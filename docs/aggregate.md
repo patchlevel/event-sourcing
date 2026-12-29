@@ -788,6 +788,10 @@ you can suppress missing applies for events that are handled by other aggregates
 
 ### Child Aggregates
 
+:::warning
+Child aggregates are deprecated and will be removed with 4.0. Use micro aggregates instead.
+:::
+
 :::experimental
 This feature is still experimental and may change in the future.
 Use it with caution.

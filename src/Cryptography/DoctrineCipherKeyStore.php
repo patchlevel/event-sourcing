@@ -17,6 +17,9 @@ use function base64_decode;
 use function base64_encode;
 
 /**
+ * @deprecated since 3.24.0 use ExtensionDoctrineCipherKeyStore instead.
+ *             With 4.0.0 this implementation will be removed and ExtensionDoctrineCipherKeyStore takes over this name.
+ *
  * @phpstan-type Row = array{
  *     subject_id: non-empty-string,
  *     crypto_key: non-empty-string,

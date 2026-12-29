@@ -16,6 +16,7 @@ use Patchlevel\Hydrator\MetadataHydrator;
 
 final class DefaultEventSerializer implements EventSerializer
 {
+    /** @param Upcaster|null $upcaster Deprecated since 3.24.0, use the UpcastExtension of patchlevel/hydrator instead */
     public function __construct(
         private EventRegistry $eventRegistry,
         private Hydrator $hydrator = new MetadataHydrator(),
@@ -53,7 +54,11 @@ final class DefaultEventSerializer implements EventSerializer
         return $this->hydrator->hydrate($class, $payload);
     }
 
-    /** @param list<string> $paths */
+    /**
+     * @param list<string>              $paths
+     * @param Upcaster|null             $upcaster      Deprecated since 3.24.0, use the UpcastExtension of patchlevel/hydrator instead
+     * @param PayloadCryptographer|null $cryptographer Deprecated since 3.24.0, pass a configured hydrator to the constructor instead
+     */
     public static function createFromPaths(
         array $paths,
         Upcaster|null $upcaster = null,

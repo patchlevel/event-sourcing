@@ -18,7 +18,11 @@ use Patchlevel\EventSourcing\Serializer\SerializedEvent;
 use Patchlevel\EventSourcing\Store\Header\IndexHeader;
 use Traversable;
 
-/** @implements IteratorAggregate<Message> */
+/**
+ * @deprecated since 3.24.0 will be removed with 4.0.0, use StreamDoctrineDbalStore instead
+ *
+ * @implements IteratorAggregate<Message>
+ */
 final class DoctrineDbalStoreStream implements Stream, IteratorAggregate
 {
     private Result|null $result;

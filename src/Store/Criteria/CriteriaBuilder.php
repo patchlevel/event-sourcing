@@ -38,6 +38,7 @@ final class CriteriaBuilder
         return $this;
     }
 
+    /** @deprecated since 3.24.0 will be removed with 4.0.0, use streamName() instead */
     public function aggregateName(string|null $aggregateName): self
     {
         $this->aggregateName = $aggregateName;
@@ -45,6 +46,7 @@ final class CriteriaBuilder
         return $this;
     }
 
+    /** @deprecated since 3.24.0 will be removed with 4.0.0, use streamName() instead */
     public function aggregateId(string|null $aggregateId): self
     {
         $this->aggregateId = $aggregateId;

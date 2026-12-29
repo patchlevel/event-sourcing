@@ -7,7 +7,11 @@ namespace Patchlevel\EventSourcing\Aggregate;
 use DateTimeImmutable;
 use Patchlevel\Hydrator\Normalizer\DateTimeImmutableNormalizer;
 
-/** @immutable */
+/**
+ * @deprecated since 3.24.0 will be removed with 4.0.0, use StreamNameHeader, PlayheadHeader and RecordedOnHeader instead
+ *
+ * @immutable
+ */
 final class AggregateHeader
 {
     /** @param positive-int $playhead */
