@@ -962,7 +962,11 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine, CanRefreshS
                 $subscription->id(),
             ));
 
-            $this->ensureCommitBatch($subscription, $index);
+            $error = $this->ensureCommitBatch($subscription, $index);
+
+            if ($error) {
+                return $error;
+            }
         }
 
         if (!isset($this->batching[$subscription->id()])) {
@@ -1218,8 +1222,6 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine, CanRefreshS
 
         $subscriber = $this->batching[$subscription->id()];
 
-        unset($this->batching[$subscription->id()]);
-
         $this->logger?->debug(sprintf(
             'Subscription Engine: Subscriber "%s" commits the batch.',
             $subscription->id(),
@@ -1243,6 +1245,8 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine, CanRefreshS
                 $e,
             );
         }
+
+        unset($this->batching[$subscription->id()]);
 
         return null;
     }
