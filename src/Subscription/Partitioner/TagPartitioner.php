@@ -31,8 +31,8 @@ final class TagPartitioner implements Partitioner
 
         try {
             $tags = $message->header(TagsHeader::class)->tags;
-        } catch (HeaderNotFound) {
-            throw TagNotUnique::missing($prefix);
+        } catch (HeaderNotFound $e) {
+            throw TagNotUnique::missing($prefix, $e);
         }
 
         $matching = array_values(array_filter(

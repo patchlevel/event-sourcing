@@ -293,7 +293,7 @@ final class DefaultRepository implements Repository
                 } else {
                     $this->store->save(...$messages);
                 }
-            } catch (UniqueConstraintViolation) {
+            } catch (UniqueConstraintViolation $exception) {
                 if ($newAggregate) {
                     $this->logger->error(
                         sprintf(
@@ -303,7 +303,7 @@ final class DefaultRepository implements Repository
                         ),
                     );
 
-                    throw new AggregateAlreadyExists($aggregate::class, $aggregate->aggregateRootId());
+                    throw new AggregateAlreadyExists($aggregate::class, $aggregate->aggregateRootId(), $exception);
                 }
 
                 $this->logger->error(
@@ -314,7 +314,7 @@ final class DefaultRepository implements Repository
                     ),
                 );
 
-                throw new AggregateOutdated($aggregate::class, $aggregate->aggregateRootId());
+                throw new AggregateOutdated($aggregate::class, $aggregate->aggregateRootId(), $exception);
             }
 
             $this->aggregateIsValid[$aggregate] = true;
