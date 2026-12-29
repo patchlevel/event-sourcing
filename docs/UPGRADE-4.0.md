@@ -546,7 +546,8 @@ subscriptions keep processing.
 Subscribers can be split into partitions with `#[Partition]`, see the subscription docs.
 A subscriber id must no longer contain `#`, it is reserved for the ids of the partitions.
 The subscription table gets the columns `subscriber_id` and `partition_key`, and there is a new table
-`subscriptions_inbox` (or `{table name}_inbox`). The `position` column is now nullable.
+`subscriptions_inbox` (or `{table name}_inbox`). The `position` column is now nullable and a `BIGINT`,
+like the `id` of the event store.
 Since `subscriber_id` is not nullable, fill it before making it `NOT NULL`, otherwise the migration fails on existing rows:
 
 ```sql
@@ -554,10 +555,11 @@ ALTER TABLE subscriptions ADD subscriber_id VARCHAR(255) DEFAULT NULL;
 ALTER TABLE subscriptions ADD partition_key VARCHAR(255) DEFAULT NULL;
 UPDATE subscriptions SET subscriber_id = id;
 ALTER TABLE subscriptions ALTER COLUMN subscriber_id SET NOT NULL;
+ALTER TABLE subscriptions ALTER COLUMN position TYPE BIGINT;
 ALTER TABLE subscriptions ALTER COLUMN position DROP NOT NULL;
 CREATE INDEX IDX_SUBSCRIPTIONS_SUBSCRIBER_ID ON subscriptions (subscriber_id, status, last_saved_at);
 CREATE INDEX IDX_SUBSCRIPTIONS_PARTITION_KEY ON subscriptions (partition_key, status);
-CREATE TABLE subscriptions_inbox (subscription_id VARCHAR(255) NOT NULL, message_index INT NOT NULL, PRIMARY KEY (subscription_id, message_index));
+CREATE TABLE subscriptions_inbox (subscription_id VARCHAR(255) NOT NULL, message_index BIGINT NOT NULL, PRIMARY KEY (subscription_id, message_index));
 ```
 On MySQL and MariaDB the ids and the partition key are compared binary, so that partition keys that only differ in
 case are different partitions:
@@ -568,10 +570,10 @@ ALTER TABLE subscriptions ADD partition_key VARCHAR(255) CHARACTER SET utf8mb4 C
 UPDATE subscriptions SET subscriber_id = id;
 ALTER TABLE subscriptions MODIFY subscriber_id VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL;
 ALTER TABLE subscriptions MODIFY id VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL;
-ALTER TABLE subscriptions MODIFY position INT DEFAULT NULL;
+ALTER TABLE subscriptions MODIFY position BIGINT DEFAULT NULL;
 CREATE INDEX IDX_SUBSCRIPTIONS_SUBSCRIBER_ID ON subscriptions (subscriber_id, status, last_saved_at);
 CREATE INDEX IDX_SUBSCRIPTIONS_PARTITION_KEY ON subscriptions (partition_key, status);
-CREATE TABLE subscriptions_inbox (subscription_id VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, message_index INT NOT NULL, PRIMARY KEY (subscription_id, message_index));
+CREATE TABLE subscriptions_inbox (subscription_id VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, message_index BIGINT NOT NULL, PRIMARY KEY (subscription_id, message_index));
 ```
 Adjust the table names if you configured your own.
 

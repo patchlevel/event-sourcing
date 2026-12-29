@@ -10,6 +10,8 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\PDO\Exception;
 use Doctrine\DBAL\Exception\DeadlockException;
 use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
@@ -545,6 +547,41 @@ final class DoctrineSubscriptionStoreTest extends TestCase
         $store->remove(new Subscription('foo'), new Subscription('bar'));
     }
 
+    public function testInboxOnPostgres(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('getDatabasePlatform')
+            ->with()
+            ->willReturn(new PostgreSQLPlatform());
+        $connection
+            ->expects($this->once())
+            ->method('fetchAllNumeric')
+            ->with(
+                'SELECT waiting.id, inbox.message_index FROM (VALUES (CAST(? AS VARCHAR), CAST(? AS BIGINT)), (CAST(? AS VARCHAR), CAST(? AS BIGINT))) AS waiting(id, after_index)
+            CROSS JOIN LATERAL (
+                SELECT message_index FROM subscriptions_inbox
+                WHERE subscription_id = waiting.id AND message_index > waiting.after_index
+                ORDER BY message_index LIMIT 10
+            ) inbox',
+                ['foo#a', 2147483647, 'foo#b', 1],
+                [ParameterType::STRING, ParameterType::INTEGER, ParameterType::STRING, ParameterType::INTEGER],
+            )
+            ->willReturn([
+                ['foo#a', 2147483649],
+                ['foo#b', 2],
+                ['foo#a', 2147483648],
+            ]);
+
+        $store = new DoctrineSubscriptionStore($connection);
+
+        self::assertSame(
+            ['foo#a' => [2147483648, 2147483649], 'foo#b' => [2]],
+            $store->inbox(['foo#a' => 2147483647, 'foo#b' => 1], 10),
+        );
+    }
+
     public function testInLock(): void
     {
         $connection = $this->createMock(Connection::class);
@@ -616,7 +653,7 @@ final class DoctrineSubscriptionStoreTest extends TestCase
         $table->addColumn('run_mode', Types::STRING)
             ->setLength(16)
             ->setNotnull(true);
-        $table->addColumn('position', Types::INTEGER)
+        $table->addColumn('position', Types::BIGINT)
             ->setNotnull(false);
         $table->addColumn('status', Types::STRING)
             ->setLength(32)
@@ -651,7 +688,7 @@ final class DoctrineSubscriptionStoreTest extends TestCase
         $inbox->addColumn('subscription_id', Types::STRING)
             ->setLength(255)
             ->setNotnull(true);
-        $inbox->addColumn('message_index', Types::INTEGER)
+        $inbox->addColumn('message_index', Types::BIGINT)
             ->setNotnull(true);
         $inbox->setPrimaryKey(['subscription_id', 'message_index']);
 

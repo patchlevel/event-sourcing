@@ -33,6 +33,8 @@ use RuntimeException;
 use function array_map;
 use function str_repeat;
 
+use const PHP_INT_MAX;
+
 #[CoversNothing]
 final class DoctrineSubscriptionStoreTest extends TestCase
 {
@@ -876,14 +878,47 @@ final class DoctrineSubscriptionStoreTest extends TestCase
         $id = str_repeat('a', 255);
         $group = str_repeat('b', 32);
 
-        $store->add(new Subscription($id, $group, position: 2147483647, retryAttempt: 2147483647));
+        $store->add(new Subscription($id, $group, position: PHP_INT_MAX, retryAttempt: 2147483647));
 
         $loaded = $store->get($id);
 
         self::assertSame($id, $loaded->id());
         self::assertSame($group, $loaded->group());
-        self::assertSame(2147483647, $loaded->position());
+        self::assertSame(PHP_INT_MAX, $loaded->position());
         self::assertSame(2147483647, $loaded->retryAttempt());
+    }
+
+    public function testPositionAndInboxBeyondInteger(): void
+    {
+        $store = new DoctrineSubscriptionStore(
+            $this->connection,
+            new FrozenClock(new DateTimeImmutable('2021-01-01T00:00:00')),
+        );
+
+        $schemaDirector = new DoctrineSchemaDirector(
+            $this->connection,
+            $store,
+        );
+
+        $schemaDirector->create();
+
+        $main = new Subscription('foo', status: Status::Active);
+        $partition = Subscription::partition($main, 'a', 2147483647);
+
+        $store->add($main, $partition);
+        $store->addToInbox(['foo#a' => [2147483648, 2147483649, 2147483650]]);
+
+        $main->changePosition(2147483650);
+        $partition->changePosition(2147483648);
+
+        $store->update($main, $partition);
+
+        self::assertSame(2147483650, $store->get('foo')->position());
+        self::assertSame(2147483648, $store->get('foo#a')->position());
+        self::assertSame(
+            ['foo#a' => [2147483649, 2147483650]],
+            $store->inbox(['foo#a' => 2147483648], 10),
+        );
     }
 
     public function testUpdateWithNestedErrors(): void

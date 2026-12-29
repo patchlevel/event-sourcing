@@ -36,6 +36,7 @@ use function array_fill;
 use function array_keys;
 use function array_map;
 use function array_merge;
+use function array_pad;
 use function array_values;
 use function assert;
 use function count;
@@ -143,7 +144,7 @@ final class DoctrineSubscriptionStore implements PartitionInboxStore, DoctrineSc
         'group_name' => 'VARCHAR',
         'run_mode' => 'VARCHAR',
         'status' => 'VARCHAR',
-        'position' => 'INTEGER',
+        'position' => 'BIGINT',
         'error_message' => 'TEXT',
         'error_previous_status' => 'VARCHAR',
         'error_context' => 'JSON',
@@ -751,7 +752,7 @@ final class DoctrineSubscriptionStore implements PartitionInboxStore, DoctrineSc
                 WHERE subscription_id = waiting.id AND message_index > waiting.after_index
                 ORDER BY message_index LIMIT %d
             ) inbox',
-            implode(', ', array_fill(0, $partitions, '(CAST(? AS VARCHAR), CAST(? AS INTEGER))')),
+            implode(', ', array_pad([], $partitions, '(CAST(? AS VARCHAR), CAST(? AS BIGINT))')),
             $this->inboxTableName,
             $limit,
         );
@@ -970,7 +971,7 @@ final class DoctrineSubscriptionStore implements PartitionInboxStore, DoctrineSc
         $table->addColumn('run_mode', Types::STRING)
             ->setLength(16)
             ->setNotnull(true);
-        $table->addColumn('position', Types::INTEGER)
+        $table->addColumn('position', Types::BIGINT)
             ->setNotnull(false);
         $table->addColumn('status', Types::STRING)
             ->setLength(32)
@@ -1012,7 +1013,7 @@ final class DoctrineSubscriptionStore implements PartitionInboxStore, DoctrineSc
             ->setLength(255)
             ->setNotnull(true)
             ->setPlatformOptions($this->caseSensitive($connection));
-        $inbox->addColumn('message_index', Types::INTEGER)
+        $inbox->addColumn('message_index', Types::BIGINT)
             ->setNotnull(true);
 
         $inbox->setPrimaryKey(['subscription_id', 'message_index']);
