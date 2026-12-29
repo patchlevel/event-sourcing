@@ -616,7 +616,7 @@ final class DoctrineSubscriptionStoreTest extends TestCase
         $table->addColumn('run_mode', Types::STRING)
             ->setLength(16)
             ->setNotnull(true);
-        $table->addColumn('position', Types::INTEGER)
+        $table->addColumn('position', Types::BIGINT)
             ->setNotnull(false);
         $table->addColumn('status', Types::STRING)
             ->setLength(32)
@@ -651,7 +651,7 @@ final class DoctrineSubscriptionStoreTest extends TestCase
         $inbox->addColumn('subscription_id', Types::STRING)
             ->setLength(255)
             ->setNotnull(true);
-        $inbox->addColumn('message_index', Types::INTEGER)
+        $inbox->addColumn('message_index', Types::BIGINT)
             ->setNotnull(true);
         $inbox->setPrimaryKey(['subscription_id', 'message_index']);
 
