@@ -1009,7 +1009,7 @@ final class TaggableDoctrineDbalStore implements Store, AppendStore, ListenableS
         $dateTimeType = Type::getType(Types::DATETIMETZ_IMMUTABLE);
         $platform = $this->connection->getDatabasePlatform();
 
-        /** @var array{id: positive-int, stream: string, playhead: int|string|null, event_id: string, event_name: string, event_payload: string, tags: string, recorded_on: string, archived: int|string, custom_headers: string} $data */
+        /** @var array{id: positive-int, stream: string, playhead: int|string|null, event_id: string, event_name: string, event_payload: string, tags: string|null, recorded_on: string, archived: int|string, custom_headers: string} $data */
         foreach ($result->iterateAssociative() as $data) {
             $event = $this->eventSerializer->deserialize(new SerializedEvent(
                 $data['event_name'],
@@ -1030,7 +1030,8 @@ final class TaggableDoctrineDbalStore implements Store, AppendStore, ListenableS
                 $message = $message->withHeader(new ArchivedHeader());
             }
 
-            if ($data['tags'] !== '[]') {
+            // events that were stored before the column was added have no tags
+            if ($data['tags'] !== null && $data['tags'] !== '[]') {
                 $message = $message->withHeader(
                     new TagsHeader(
                         json_decode($data['tags'], true, 512, JSON_THROW_ON_ERROR),
