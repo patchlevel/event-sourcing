@@ -42,6 +42,10 @@ final class DefaultSubscriptionEngine implements SubscriptionEngine, CanRefreshS
 
     private readonly RetryStrategyRepository $retryStrategyRepository;
 
+    /**
+     * @param Store|MessageLoader                        $messageStore            Passing a Store is deprecated since 3.24.0, pass a MessageLoader instead
+     * @param RetryStrategy|RetryStrategyRepository|null $retryStrategyRepository Passing a RetryStrategy is deprecated since 3.24.0, pass a RetryStrategyRepository instead
+     */
     public function __construct(
         Store|MessageLoader $messageStore,
         SubscriptionStore $subscriptionStore,

@@ -17,7 +17,12 @@ and one in-memory store for testing purposes.
 
 ### DoctrineDbalStore
 
-This is the current default store for event sourcing.
+:::warning
+The `DoctrineDbalStore` is deprecated and will be removed with 4.0.
+Use the [StreamDoctrineDbalStore](#streamdoctrinedbalstore) instead.
+You can move your events with the [store migration command](cli.md#store-migration-command).
+:::
+
 You can create a store with the `DoctrineDbalStore` class.
 The store needs a dbal connection, an event serializer and has some optional parameters like options.
 
@@ -413,7 +418,8 @@ $criteria = (new CriteriaBuilder())
 Not every store supports every criterion. If a store gets a criterion it cannot handle,
 it throws an `UnsupportedCriterion` exception. `StreamCriterion`, `ToPlayheadCriterion` and
 `EventIdCriterion` only work with the `StreamDoctrineDbalStore`,
-`AggregateNameCriterion` and `AggregateIdCriterion` only with the `DoctrineDbalStore`.
+`AggregateNameCriterion` and `AggregateIdCriterion` only with the `DoctrineDbalStore`,
+they are deprecated and will be removed with 4.0.
 :::
 
 #### Stream

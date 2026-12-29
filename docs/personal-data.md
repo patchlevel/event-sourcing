@@ -108,6 +108,11 @@ In order for the system to work, a few things have to be done.
 
 ### Cipher Key Store
 
+:::warning
+The `DoctrineCipherKeyStore` is deprecated and will be removed in its current form with 4.0.
+The `ExtensionDoctrineCipherKeyStore` replaces it, it works with the `CryptographyExtension` of the hydrator.
+:::
+
 The keys must be stored somewhere. For this we provide a doctrine implementation.
 
 ```php

@@ -117,7 +117,10 @@ final class DefaultSnapshotStore implements SnapshotStore
         return $this->metadataFactory->metadata($aggregateClass)->snapshot?->version;
     }
 
-    /** @param array<string, SnapshotAdapter> $snapshotAdapters */
+    /**
+     * @param array<string, SnapshotAdapter> $snapshotAdapters
+     * @param PayloadCryptographer|null      $cryptographer    Deprecated since 3.24.0, pass a configured hydrator to the constructor instead
+     */
     public static function createDefault(array $snapshotAdapters, PayloadCryptographer|null $cryptographer = null): self
     {
         return new self(
