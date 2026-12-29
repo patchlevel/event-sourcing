@@ -1700,7 +1700,71 @@ final class DefaultSubscriptionEngineTest extends TestCase
         self::assertSame([$message], $subscriber->receivedMessages);
         self::assertSame(1, $subscriber->beginBatchCalled);
         self::assertSame(1, $subscriber->commitBatchCalled);
-        self::assertSame(0, $subscriber->rollbackBatchCalled);
+        self::assertSame(1, $subscriber->rollbackBatchCalled);
+    }
+
+    public function testBootBatchingWithForceCommitBatchError(): void
+    {
+        $throwable = new RuntimeException('ERROR');
+
+        $subscriber = new BatchingSubscriber(
+            throwForCommitBatch: $throwable,
+            forceCommitAfterMessages: 1,
+        );
+
+        $subscriptionStore = new DummySubscriptionStore([
+            new Subscription(
+                $subscriber::ID,
+                Subscription::DEFAULT_GROUP,
+                RunMode::FromBeginning,
+                Status::Booting,
+            ),
+        ]);
+
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $streamableStore = $this->createMock(Store::class);
+        $streamableStore->expects($this->once())->method('load')->with($this->criteria())->willReturn(new ArrayStream([$message]));
+
+        $engine = new DefaultSubscriptionEngine(
+            $streamableStore,
+            $subscriptionStore,
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            logger: new NullLogger(),
+        );
+
+        $result = $engine->boot();
+
+        self::assertEquals(1, $result->processedMessages);
+        self::assertEquals(true, $result->finished);
+
+        self::assertCount(1, $result->errors);
+
+        $error = $result->errors[0];
+
+        self::assertEquals($subscriber::ID, $error->subscriptionId);
+        self::assertEquals('ERROR', $error->message);
+        self::assertInstanceOf(RuntimeException::class, $error->throwable);
+
+        $subscriptionStore->assertUpdated(
+            new Subscription(
+                $subscriber::ID,
+                Subscription::DEFAULT_GROUP,
+                RunMode::FromBeginning,
+                Status::Error,
+                0,
+                new SubscriptionError(
+                    'ERROR',
+                    Status::Booting,
+                    ThrowableToErrorContextTransformer::transform($throwable),
+                ),
+            ),
+        );
+
+        self::assertSame([$message], $subscriber->receivedMessages);
+        self::assertSame(1, $subscriber->beginBatchCalled);
+        self::assertSame(1, $subscriber->commitBatchCalled);
+        self::assertSame(1, $subscriber->rollbackBatchCalled);
     }
 
     public function testBootBatchingWithRollbackBatchError(): void
@@ -2886,7 +2950,71 @@ final class DefaultSubscriptionEngineTest extends TestCase
         self::assertSame([$message], $subscriber->receivedMessages);
         self::assertSame(1, $subscriber->beginBatchCalled);
         self::assertSame(1, $subscriber->commitBatchCalled);
-        self::assertSame(0, $subscriber->rollbackBatchCalled);
+        self::assertSame(1, $subscriber->rollbackBatchCalled);
+    }
+
+    public function testRunningBatchingWithForceCommitBatchError(): void
+    {
+        $throwable = new RuntimeException('ERROR');
+
+        $subscriber = new BatchingSubscriber(
+            throwForCommitBatch: $throwable,
+            forceCommitAfterMessages: 1,
+        );
+
+        $subscriptionStore = new DummySubscriptionStore([
+            new Subscription(
+                $subscriber::ID,
+                Subscription::DEFAULT_GROUP,
+                RunMode::FromBeginning,
+                Status::Active,
+            ),
+        ]);
+
+        $message = new Message(new ProfileVisited(ProfileId::fromString('test')));
+
+        $streamableStore = $this->createMock(Store::class);
+        $streamableStore->expects($this->once())->method('load')->with($this->criteria())->willReturn(new ArrayStream([$message]));
+
+        $engine = new DefaultSubscriptionEngine(
+            $streamableStore,
+            $subscriptionStore,
+            new MetadataSubscriberAccessorRepository([$subscriber]),
+            logger: new NullLogger(),
+        );
+
+        $result = $engine->run();
+
+        self::assertEquals(1, $result->processedMessages);
+        self::assertEquals(true, $result->finished);
+
+        self::assertCount(1, $result->errors);
+
+        $error = $result->errors[0];
+
+        self::assertEquals($subscriber::ID, $error->subscriptionId);
+        self::assertEquals('ERROR', $error->message);
+        self::assertInstanceOf(RuntimeException::class, $error->throwable);
+
+        $subscriptionStore->assertUpdated(
+            new Subscription(
+                $subscriber::ID,
+                Subscription::DEFAULT_GROUP,
+                RunMode::FromBeginning,
+                Status::Error,
+                0,
+                new SubscriptionError(
+                    'ERROR',
+                    Status::Active,
+                    ThrowableToErrorContextTransformer::transform($throwable),
+                ),
+            ),
+        );
+
+        self::assertSame([$message], $subscriber->receivedMessages);
+        self::assertSame(1, $subscriber->beginBatchCalled);
+        self::assertSame(1, $subscriber->commitBatchCalled);
+        self::assertSame(1, $subscriber->rollbackBatchCalled);
     }
 
     public function testRunningBatchingWithRollbackBatchError(): void
