@@ -606,6 +606,23 @@ final class TaggableDoctrineDbalStoreTest extends TestCase
         }
     }
 
+    public function testLoadEventsStoredBeforeTheTagsColumnWasAdded(): void
+    {
+        $this->store->save(
+            Message::create(new ExternEvent('test message'))
+                ->withHeader(new StreamNameHeader('foo'))
+                ->withHeader(new TagsHeader(['foo'])),
+        );
+
+        $this->connection->executeStatement('UPDATE event_store SET tags = NULL');
+
+        $messages = $this->store->load()->toList();
+
+        self::assertCount(1, $messages);
+        self::assertFalse($messages[0]->hasHeader(TagsHeader::class));
+        self::assertSame([], $this->store->query(new Query(new SubQuery(['foo'])))->toList());
+    }
+
     public function testAppendWithoutAppendCondition(): void
     {
         $profileId1 = ProfileId::generate();
