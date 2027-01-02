@@ -1165,6 +1165,50 @@ final class FactoryTest extends TestCase
         );
     }
 
+    public function testStreamStoreWithPayloadIndexConnectionUsesPostgreSQLPlatform(): void
+    {
+        $configuration = [
+            'connection' => ['url' => 'pdo-pgsql://user:secret@localhost/app?serverVersion=16'],
+            'store' => ['options' => ['payload_index' => true]],
+        ];
+        $container = Factory::create($configuration);
+
+        self::assertInstanceOf(
+            PostgreSQLPlatform::class,
+            $container->get(Connection::class)->getDatabasePlatform(),
+        );
+    }
+
+    public function testStreamStoreWithCustomHeadersIndexConnectionUsesPostgreSQLPlatform(): void
+    {
+        $configuration = [
+            'connection' => ['url' => 'pdo-pgsql://user:secret@localhost/app?serverVersion=16'],
+            'store' => ['options' => ['custom_headers_index' => true]],
+        ];
+        $container = Factory::create($configuration);
+
+        self::assertInstanceOf(
+            PostgreSQLPlatform::class,
+            $container->get(Connection::class)->getDatabasePlatform(),
+        );
+    }
+
+    public function testStoreMigrationIntoStreamStoreWithPayloadIndexConnectionUsesPostgreSQLPlatform(): void
+    {
+        $configuration = [
+            'connection' => ['url' => 'pdo-pgsql://user:secret@localhost/app?serverVersion=16'],
+            'store' => [
+                'migrate_to_new_store' => ['options' => ['payload_index' => true]],
+            ],
+        ];
+        $container = Factory::create($configuration);
+
+        self::assertInstanceOf(
+            PostgreSQLPlatform::class,
+            $container->get(Connection::class)->getDatabasePlatform(),
+        );
+    }
+
     public function testStreamStoreConnectionUsesDefaultPlatform(): void
     {
         $configuration = [

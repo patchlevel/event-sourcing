@@ -391,8 +391,8 @@ final class Factory
             }
         };
 
-        // the taggable store needs the platform middleware to create a gin index for the tags on postgres
-        $middlewares = self::usesTaggableStore($config) ? [new PostgreSQLPlatformMiddleware()] : [];
+        // the platform middleware is needed to create gin indexes on postgres
+        $middlewares = self::needsGinIndex($config) ? [new PostgreSQLPlatformMiddleware()] : [];
 
         $container->bind(
             self::CONNECTION_ID,
@@ -410,13 +410,30 @@ final class Factory
     }
 
     /** @param NormalizedConfig $config */
-    private static function usesTaggableStore(array $config): bool
+    private static function needsGinIndex(array $config): bool
     {
-        return $config['store']['type'] === Configuration::STORE_DBAL_TAGGABLE
-            || (
-                $config['store']['migrate_to_new_store']['enabled']
-                && $config['store']['migrate_to_new_store']['type'] === Configuration::STORE_DBAL_TAGGABLE
-            );
+        $stores = [$config['store']];
+
+        if ($config['store']['migrate_to_new_store']['enabled']) {
+            $stores[] = $config['store']['migrate_to_new_store'];
+        }
+
+        foreach ($stores as $store) {
+            // the taggable store always has a gin index for the tags
+            if ($store['type'] === Configuration::STORE_DBAL_TAGGABLE) {
+                return true;
+            }
+
+            if ($store['type'] !== Configuration::STORE_DBAL_STREAM) {
+                continue;
+            }
+
+            if (($store['options']['payload_index'] ?? false) === true || ($store['options']['custom_headers_index'] ?? false) === true) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param NormalizedConfig $config */
@@ -785,7 +802,7 @@ final class Factory
         if ($type === Configuration::STORE_DBAL_TAGGABLE) {
             $id ??= TaggableDoctrineDbalStore::class;
 
-            /** @var array{table_name?: string, locking?: bool, lock_id?: int, lock_timeout?: int, keep_index?: bool, default_stream_name?: string} $storeConfig the store is responsible for its options */
+            /** @var array{table_name?: string, locking?: bool, lock_id?: int, lock_timeout?: int, keep_index?: bool, default_stream_name?: string, payload_index?: bool, custom_headers_index?: bool} $storeConfig the store is responsible for its options */
             $storeConfig = $options;
 
             $container->bind(
@@ -808,7 +825,7 @@ final class Factory
         // the stream store has no default stream, every message has a stream header
         unset($options['default_stream_name']);
 
-        /** @var array{table_name?: string, locking?: bool, lock_id?: int, lock_timeout?: int, keep_index?: bool} $storeConfig the store is responsible for its options */
+        /** @var array{table_name?: string, locking?: bool, lock_id?: int, lock_timeout?: int, keep_index?: bool, payload_index?: bool, custom_headers_index?: bool} $storeConfig the store is responsible for its options */
         $storeConfig = $options;
 
         $container->bind(

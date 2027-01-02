@@ -100,6 +100,7 @@ With `read_only`, the stream store is wrapped in a `ReadOnlyStore`.
 :::tip
 With `dbal_taggable`, the container adds the `PostgreSQLPlatformMiddleware` to the connection created from the `url`,
 so a GIN index on the `tags` column is created on PostgreSQL.
+The same applies if you enable the `payload_index` or `custom_headers_index` store option.
 If you pass your own connection `service`, you have to register the middleware yourself.
 :::
 
@@ -234,7 +235,7 @@ $container = Factory::create([
     'store' => [
         'type' => 'dbal_stream',        // dbal_stream, dbal_taggable, in_memory or custom
         'service' => null,              // the store service for the custom type
-        'options' => [],                // table_name, locking, lock_id, lock_timeout, keep_index, default_stream_name
+        'options' => [],                // table_name, locking, lock_id, lock_timeout, keep_index, default_stream_name, payload_index, custom_headers_index
         'read_only' => false,
         'migrate_to_new_store' => [
             'enabled' => false,
