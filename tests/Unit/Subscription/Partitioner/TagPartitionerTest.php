@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Patchlevel\EventSourcing\Tests\Unit\Subscription\Partitioner;
 
+use Patchlevel\EventSourcing\Message\HeaderNotFound;
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Store\Header\TagsHeader;
 use Patchlevel\EventSourcing\Subscription\Partitioner\TagNotUnique;
@@ -40,9 +41,12 @@ final class TagPartitionerTest extends TestCase
 
     public function testNoTags(): void
     {
-        $this->expectException(TagNotUnique::class);
-
-        (new TagPartitioner('course'))(Message::create(new ProfileVisited(ProfileId::fromString('1'))));
+        try {
+            (new TagPartitioner('course'))(Message::create(new ProfileVisited(ProfileId::fromString('1'))));
+            self::fail('Expected TagNotUnique to be thrown');
+        } catch (TagNotUnique $e) {
+            self::assertInstanceOf(HeaderNotFound::class, $e->getPrevious());
+        }
     }
 
     public function testSeveralTagsWithThePrefix(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Patchlevel\EventSourcing\Tests\Unit\Message;
 
 use DateTimeImmutable;
+use Generator;
 use IteratorAggregate;
 use Patchlevel\EventSourcing\Message\Message;
 use Patchlevel\EventSourcing\Message\Stream;
@@ -21,6 +22,7 @@ use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileId;
 use Patchlevel\EventSourcing\Tests\Unit\Fixture\ProfileVisited;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Traversable;
 
 use function count;
@@ -240,6 +242,22 @@ final class StreamTest extends TestCase
 
         $this->expectException(StreamNotRewindable::class);
         $transformedStream->toList();
+    }
+
+    public function testRewindKeepsThePreviousException(): void
+    {
+        $error = new RuntimeException('error while loading');
+
+        $stream = new Stream((static function () use ($error): Generator {
+            yield 1 => throw $error;
+        })());
+
+        try {
+            $stream->toList();
+            self::fail('Expected StreamNotRewindable to be thrown');
+        } catch (StreamNotRewindable $e) {
+            self::assertSame($error, $e->getPrevious());
+        }
     }
 
     /** @return list<Message> */

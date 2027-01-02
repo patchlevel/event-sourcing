@@ -76,8 +76,8 @@ final class Stream implements Iterator
 
         try {
             $this->iterator->rewind();
-        } catch (Throwable) {
-            throw new StreamNotRewindable();
+        } catch (Throwable $e) {
+            throw new StreamNotRewindable($e);
         }
 
         $this->position = null;

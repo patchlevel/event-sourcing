@@ -346,6 +346,62 @@ final class DefaultRepositoryTest extends TestCase
         }
     }
 
+    public function testDuplicateKeepsThePreviousException(): void
+    {
+        $previous = new UniqueConstraintViolation();
+
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->once())
+            ->method('save')
+            ->with($this->isInstanceOf(Message::class))
+            ->willThrowException($previous);
+
+        $repository = new DefaultRepository($store, Profile::metadata());
+
+        try {
+            $repository->save(Profile::createProfile(
+                ProfileId::fromString('1'),
+                Email::fromString('hallo@patchlevel.de'),
+            ));
+            self::fail('Expected AggregateAlreadyExists to be thrown');
+        } catch (AggregateAlreadyExists $e) {
+            self::assertSame($previous, $e->getPrevious());
+        }
+    }
+
+    public function testOutdatedKeepsThePreviousException(): void
+    {
+        $previous = new UniqueConstraintViolation();
+
+        $store = $this->createMock(Store::class);
+        $store
+            ->expects($this->exactly(2))
+            ->method('save')
+            ->with($this->isInstanceOf(Message::class))
+            ->willReturnOnConsecutiveCalls(
+                true,
+                $this->throwException($previous),
+            );
+
+        $repository = new DefaultRepository($store, Profile::metadata());
+
+        $aggregate = Profile::createProfile(
+            ProfileId::fromString('1'),
+            Email::fromString('hallo@patchlevel.de'),
+        );
+        $repository->save($aggregate);
+
+        $aggregate->visitProfile(ProfileId::fromString('2'));
+
+        try {
+            $repository->save($aggregate);
+            self::fail('Expected AggregateOutdated to be thrown');
+        } catch (AggregateOutdated $e) {
+            self::assertSame($previous, $e->getPrevious());
+        }
+    }
+
     public function testOutdated(): void
     {
         $this->expectException(AggregateOutdated::class);
